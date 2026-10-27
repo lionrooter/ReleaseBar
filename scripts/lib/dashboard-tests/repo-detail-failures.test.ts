@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { RepoDetailPayload } from "../../../src/types.js";
 import worker from "../../../worker/index.js";
-import { kvStore } from "../dashboard-test-harness.js";
+import { fixtureRequest, kvStore } from "../dashboard-test-harness.js";
 
 test("worker rejects private repository detail payloads", async () => {
   const originalFetch = globalThis.fetch;
@@ -31,7 +31,7 @@ test("worker rejects private repository detail payloads", async () => {
   };
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/repos/acme/private"),
+      fixtureRequest("/api/repos/acme/private"),
       { DASHBOARD_CACHE: cache, GITHUB_TOKEN: "shared-token" },
       { waitUntil: () => undefined },
     );
@@ -120,7 +120,7 @@ test("worker does not cache repository detail when pull request count fails", as
   };
   try {
     const failed = await worker.fetch(
-      new Request("https://release.bar/api/repos/acme/retrybar"),
+      fixtureRequest("/api/repos/acme/retrybar"),
       env,
       { waitUntil: () => undefined },
     );
@@ -132,7 +132,7 @@ test("worker does not cache repository detail when pull request count fails", as
       env.DASHBOARD_CACHE.delete("github:budget:v1:shared:core"),
     ]);
     const response = await worker.fetch(
-      new Request("https://release.bar/api/repos/acme/retrybar"),
+      fixtureRequest("/api/repos/acme/retrybar"),
       env,
       { waitUntil: () => undefined },
     );
@@ -156,7 +156,7 @@ test("worker returns 404 for missing repository detail pages", async () => {
   };
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/repos/acme/missing"),
+      fixtureRequest("/api/repos/acme/missing"),
       { DASHBOARD_CACHE: kvStore(), GITHUB_TOKEN: "shared-token" },
       { waitUntil: () => undefined },
     );
@@ -226,7 +226,7 @@ test("worker ignores optional repository detail permission gaps", async () => {
   };
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/repos/acme/limitedbar"),
+      fixtureRequest("/api/repos/acme/limitedbar"),
       { DASHBOARD_CACHE: kvStore(), GITHUB_TOKEN: "shared-token" },
       { waitUntil: () => undefined },
     );
@@ -294,7 +294,7 @@ test("worker backs off repository stats per repo after one warming response", as
   };
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/repos/acme/warmstats"),
+      fixtureRequest("/api/repos/acme/warmstats"),
       { DASHBOARD_CACHE: kvStore(), GITHUB_TOKEN: "shared-token" },
       { waitUntil: () => undefined },
     );
@@ -359,7 +359,7 @@ test("worker does not cache repository detail when optional calls are rate limit
   };
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/repos/acme/slowbar"),
+      fixtureRequest("/api/repos/acme/slowbar"),
       { DASHBOARD_CACHE: kvStore(), GITHUB_TOKEN: "shared-token" },
       { waitUntil: () => undefined },
     );
@@ -420,7 +420,7 @@ test("worker keeps repository detail when work trend GraphQL is rate limited", a
   const cache = kvStore();
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/repos/acme/trendbar"),
+      fixtureRequest("/api/repos/acme/trendbar"),
       { DASHBOARD_CACHE: cache, GITHUB_TOKEN: "shared-token" },
       { waitUntil: () => undefined },
     );
@@ -530,7 +530,7 @@ test("worker reuses repository detail auxiliary caches across rebuilds", async (
   };
   const cache = kvStore();
   try {
-    const request = new Request("https://release.bar/api/repos/acme/cachebar");
+    const request = fixtureRequest("/api/repos/acme/cachebar");
     const first = await worker.fetch(
       request,
       { DASHBOARD_CACHE: cache, GITHUB_TOKEN: "shared-token" },

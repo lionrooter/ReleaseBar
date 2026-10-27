@@ -12,6 +12,7 @@ import { resolveOwners } from "./app-shell.js";
 import { sourceInstallationToken } from "./auth-tokens.js";
 import {
   adminTargetListLimit,
+  canonicalDomainFromEnv,
   progressiveBuildBudgetMs,
   queuedProgressiveBuildBudgetMs,
   refreshStateKey,
@@ -279,7 +280,7 @@ export async function processRefreshJob(
     }
     const url = new URL(
       target.path,
-      `https://${env.RELEASEDECK_CANONICAL_DOMAIN ?? "release.bar"}`,
+      `https://${canonicalDomainFromEnv(env)}`,
     );
     const dashboard = dashboardRequest(
       owners,

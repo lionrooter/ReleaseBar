@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import worker from "../../../worker/index.js";
-import { kvStore, signedJson } from "../dashboard-test-harness.js";
+import { fixtureRequest, kvStore, signedJson } from "../dashboard-test-harness.js";
 
 const context = { waitUntil: () => undefined };
 
@@ -105,7 +105,7 @@ test("worker refreshes expired GitHub user tokens instead of losing them", async
   };
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/me", {
+      fixtureRequest("/api/me", {
         headers: { cookie: `rd_session=${authCookie}` },
       }),
       env,
@@ -171,7 +171,7 @@ test("worker keeps sessions logged in across redundant or failing KV writes", as
   try {
     const request = () =>
       worker.fetch(
-        new Request("https://release.bar/api/me", {
+        fixtureRequest("/api/me", {
           headers: { cookie: `rd_session=${authCookie}` },
         }),
         env,
@@ -213,7 +213,7 @@ test("worker stores refresh grants during the OAuth callback", async () => {
   const cache = kvStore();
   const env = sessionEnv(cache);
   const login = await worker.fetch(
-    new Request("https://release.bar/api/auth/login?returnTo=/openclaw"),
+    fixtureRequest("/api/auth/login?returnTo=/openclaw"),
     env,
     context,
   );
@@ -249,10 +249,9 @@ test("worker stores refresh grants during the OAuth callback", async () => {
   };
   try {
     const callback = await worker.fetch(
-      new Request(
-        `https://release.bar/api/auth/callback?code=code&state=${encodeURIComponent(state)}`,
-        { headers: { cookie: stateCookie } },
-      ),
+      fixtureRequest(`/api/auth/callback?code=code&state=${encodeURIComponent(state)}`, {
+        headers: { cookie: stateCookie },
+      }),
       env,
       context,
     );

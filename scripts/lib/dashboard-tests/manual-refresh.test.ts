@@ -3,7 +3,7 @@ import test from "node:test";
 import { dashboardCacheKey } from "../dashboard.js";
 import type { DashboardPayload, RefreshJob } from "../../../src/types.js";
 import worker, { DashboardBuildLock } from "../../../worker/index.js";
-import { durableLocks, kvStore, testDashboard, testProject } from "../dashboard-test-harness.js";
+import { durableLocks, fixtureRequest, kvStore, testDashboard, testProject } from "../dashboard-test-harness.js";
 
 test("worker manual dashboard refresh returns metadata before release hydration", async () => {
   const originalFetch = globalThis.fetch;
@@ -85,7 +85,7 @@ test("worker manual dashboard refresh returns metadata before release hydration"
   const env = { DASHBOARD_CACHE: kvStore(), GITHUB_TOKEN: "shared-token" };
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/owner", { method: "POST" }),
+      fixtureRequest("/api/owner", { method: "POST" }),
       env,
       { waitUntil: (promise) => waits.push(promise) },
     );
@@ -99,7 +99,7 @@ test("worker manual dashboard refresh returns metadata before release hydration"
     assert.equal(body.projects[0]?.version, "repo search");
 
     const repeated = await worker.fetch(
-      new Request("https://release.bar/api/owner", { method: "POST" }),
+      fixtureRequest("/api/owner", { method: "POST" }),
       env,
       { waitUntil: (promise) => waits.push(promise) },
     );
@@ -109,7 +109,7 @@ test("worker manual dashboard refresh returns metadata before release hydration"
     assert.equal(repeatedBody.projects[0]?.openIssues, 9);
 
     await Promise.all(waits);
-    const cached = await worker.fetch(new Request("https://release.bar/api/owner"), env, {
+    const cached = await worker.fetch(fixtureRequest("/api/owner"), env, {
       waitUntil: () => undefined,
     });
     const hydrated = (await cached.json()) as DashboardPayload;
@@ -204,7 +204,7 @@ test("manual refreshes merge owner removals observed during the build before cac
 
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/owner", { method: "POST" }),
+      fixtureRequest("/api/owner", { method: "POST" }),
       env,
       { waitUntil: () => undefined },
     );
@@ -286,7 +286,7 @@ test("worker manual dashboard refresh preserves repository cap metadata", async 
 
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/wide", { method: "POST" }),
+      fixtureRequest("/api/wide", { method: "POST" }),
       {
         DASHBOARD_CACHE: kvStore(),
         GITHUB_TOKEN: "shared-token",
@@ -368,7 +368,7 @@ test("worker limits cold metadata to one small page before queue hydration", asy
 
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/wide"),
+      fixtureRequest("/api/wide"),
       {
         DASHBOARD_CACHE: kvStore(),
         GITHUB_TOKEN: "shared-token",
@@ -428,7 +428,7 @@ test("worker manual dashboard refresh returns structured GitHub errors", async (
   const env = { DASHBOARD_CACHE: kvStore(), GITHUB_TOKEN: "shared-token" };
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/owner", { method: "POST" }),
+      fixtureRequest("/api/owner", { method: "POST" }),
       env,
       { waitUntil: () => undefined },
     );
@@ -447,7 +447,7 @@ test("worker manual dashboard refresh returns structured GitHub errors", async (
     }
     const cache = kvStore({ [key]: JSON.stringify(dashboard) });
     const cachedResponse = await worker.fetch(
-      new Request("https://release.bar/api/owner", { method: "POST" }),
+      fixtureRequest("/api/owner", { method: "POST" }),
       { DASHBOARD_CACHE: cache, GITHUB_TOKEN: "shared-token" },
       { waitUntil: () => undefined },
     );
@@ -487,7 +487,7 @@ test("worker GraphQL backoff does not fall through to shared REST scans", async 
   });
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/owner"),
+      fixtureRequest("/api/owner"),
       { DASHBOARD_CACHE: cache, GITHUB_TOKEN: "shared-token" },
       { waitUntil: () => undefined },
     );
@@ -533,7 +533,7 @@ test("worker GraphQL upstream failure does not fall through to shared REST scans
   const cache = kvStore();
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/owner"),
+      fixtureRequest("/api/owner"),
       { DASHBOARD_CACHE: cache, GITHUB_TOKEN: "shared-token" },
       { waitUntil: () => undefined },
     );
@@ -626,7 +626,7 @@ test("worker manual dashboard refresh preserves released-only cache while rebuil
   };
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/owner?unreleased=false", { method: "POST" }),
+      fixtureRequest("/api/owner?unreleased=false", { method: "POST" }),
       env,
       { waitUntil: (promise) => waits.push(promise) },
     );
@@ -638,7 +638,7 @@ test("worker manual dashboard refresh preserves released-only cache while rebuil
 
     await Promise.all(waits);
     const cached = await worker.fetch(
-      new Request("https://release.bar/api/owner?unreleased=false"),
+      fixtureRequest("/api/owner?unreleased=false"),
       env,
       { waitUntil: () => undefined },
     );

@@ -73,7 +73,7 @@ This means popular or installed accounts can refresh without burning the shared 
 
 ## Admin And Audit
 
-`/_admin` is available only to the hardcoded `@steipete` admin login. It shows:
+`/_admin` is available only to the hardcoded `@lionrooter` admin login. It shows:
 
 - target count and due target count
 - queued, running, and failed job counts

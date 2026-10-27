@@ -1,7 +1,18 @@
 import { readFile } from "node:fs/promises";
 
 import type { DashboardPayload, Project, SchedulerAuditEvent } from "../../src/types.js";
+import { defaultCanonicalDomain } from "../../worker/config.js";
 import { DashboardBuildLock } from "../../worker/index.js";
+
+export const fixtureOrigin = `https://${defaultCanonicalDomain}`;
+
+export function fixtureUrl(path: string): string {
+  return new URL(path, `${fixtureOrigin}/`).href;
+}
+
+export function fixtureRequest(path: string, init?: RequestInit): Request {
+  return new Request(fixtureUrl(path), init);
+}
 
 const textEncoder = new TextEncoder();
 
@@ -240,7 +251,7 @@ export function testDashboard(owner: string, projects: Project[]): DashboardPayl
   return {
     title: "ReleaseBar",
     subtitle: `Release freshness for @${owner}.`,
-    canonicalDomain: "release.bar",
+    canonicalDomain: defaultCanonicalDomain,
     generatedAt: "2026-05-15T12:00:00Z",
     owners: [{ type: "user", login: owner }],
     options: {

@@ -5,6 +5,7 @@ import type { DashboardPayload, RefreshJob, RefreshTarget } from "../../../src/t
 import worker, { DashboardBuildLock } from "../../../worker/index.js";
 import {
   durableLocks,
+  fixtureRequest,
   kvStore,
   testDashboard,
   testProject,
@@ -179,7 +180,7 @@ test("GitHub push webhooks prioritize recent targets beyond the durable hot-cach
   };
   const body = JSON.stringify(payload);
   const response = await worker.fetch(
-    new Request("https://release.bar/api/github/webhook", {
+    fixtureRequest("/api/github/webhook", {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -635,7 +636,7 @@ test("rejected target admission does not persist or queue the target", async () 
     },
   };
   const waits: Promise<unknown>[] = [];
-  const response = await worker.fetch(new Request(`https://release.bar/api/${owner}`), env, {
+  const response = await worker.fetch(fixtureRequest(`/api/${owner}`), env, {
     waitUntil: (promise) => waits.push(promise),
   });
   await Promise.all(waits);
@@ -712,7 +713,7 @@ test("archive webhooks invalidate caches when owner snapshots omit the repositor
   };
   const body = JSON.stringify(payload);
   const response = await worker.fetch(
-    new Request("https://release.bar/api/github/webhook", {
+    fixtureRequest("/api/github/webhook", {
       method: "POST",
       headers: {
         "content-type": "application/json",

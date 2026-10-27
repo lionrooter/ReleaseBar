@@ -2,12 +2,13 @@ import { slugOwner, validOwnerSlug, validRepoSlug } from "../scripts/lib/dashboa
 import type { AuthUser, DashboardPayload, DashboardProfile } from "../src/types.js";
 import { authFunnelSummary } from "./auth-observability.js";
 import { githubAccessAdminHours, githubAccessSummary } from "./github-audit.js";
-import { jsonResponse } from "./http.js";
+import { jsonResponse, sameOriginWriteForbidden } from "./http.js";
 import type { Env, ExecutionContext } from "./runtime.js";
 import { currentSession, uniqueSorted } from "./app-shell.js";
 import { syncGithubAppInstallations } from "./auth-oauth.js";
 import { requireAdmin } from "./auth-tokens.js";
 import {
+  canonicalDomainFromEnv,
   type DashboardRequest,
   hotCacheKey,
   maxCustomSources,
@@ -68,7 +69,7 @@ export function statusPayload(
   return {
     title: "ReleaseBar",
     subtitle: dashboard.subtitle,
-    canonicalDomain: env.RELEASEDECK_CANONICAL_DOMAIN ?? "release.bar",
+    canonicalDomain: canonicalDomainFromEnv(env),
     generatedAt,
     owners: dashboard.owners,
     ...(dashboard.profile ? { profile: dashboard.profile } : {}),
@@ -155,6 +156,8 @@ export async function profileResponse(request: Request, env: Env): Promise<Respo
       "cache-control": "no-store",
     });
   }
+  const forbidden = sameOriginWriteForbidden(request);
+  if (forbidden) return forbidden;
   if (!session) {
     return jsonResponse({ error: "login required" }, 401, { "cache-control": "no-store" });
   }
@@ -194,6 +197,10 @@ export async function adminResponse(
   env: Env,
   context: ExecutionContext,
 ): Promise<Response> {
+  if (request.method === "POST") {
+    const forbidden = sameOriginWriteForbidden(request);
+    if (forbidden) return forbidden;
+  }
   const admin = await requireAdmin(request, env);
   if (admin instanceof Response) return admin;
   const url = new URL(request.url);

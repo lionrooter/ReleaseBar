@@ -5,6 +5,7 @@ import type { DashboardPayload, Project, RefreshJob, RefreshTarget } from "../..
 import worker, { DashboardBuildLock } from "../../../worker/index.js";
 import {
   durableLocks,
+  fixtureRequest,
   kvStore,
   testDashboard,
   testProject,
@@ -262,7 +263,7 @@ test("newer metadata merges preserve counts without restoring stale repository s
       },
     } satisfies DashboardPayload),
   );
-  const dashboard = await worker.fetch(new Request("https://release.bar/api/owner"), env, {
+  const dashboard = await worker.fetch(fixtureRequest("/api/owner"), env, {
     waitUntil: () => undefined,
   });
   assert.equal(dashboard.status, 200);
@@ -426,7 +427,7 @@ test("complete metadata scans tombstone absent repositories across cached varian
     false,
   );
 
-  const response = await worker.fetch(new Request("https://release.bar/api/owner"), env, {
+  const response = await worker.fetch(fixtureRequest("/api/owner"), env, {
     waitUntil: () => undefined,
   });
   assert.equal(response.status, 200);
@@ -731,7 +732,7 @@ test("worker preserves field freshness when resuming an older progress checkpoin
         },
       },
     };
-    const response = await worker.fetch(new Request(`https://release.bar/api/${owner}`), env, {
+    const response = await worker.fetch(fixtureRequest(`/api/${owner}`), env, {
       waitUntil: (promise) => waits.push(promise),
     });
     assert.equal(response.status, 200);
@@ -777,7 +778,7 @@ test("signed repository-less GitHub App webhooks are acknowledged", async () => 
     sender: { login: "owner" },
   });
   const response = await worker.fetch(
-    new Request("https://release.bar/api/github/webhook", {
+    fixtureRequest("/api/github/webhook", {
       method: "POST",
       headers: {
         "content-type": "application/json",
@@ -807,7 +808,7 @@ test("signed private repository webhooks are ignored before durable admission", 
     },
   });
   const response = await worker.fetch(
-    new Request("https://release.bar/api/github/webhook", {
+    fixtureRequest("/api/github/webhook", {
       method: "POST",
       headers: {
         "content-type": "application/json",

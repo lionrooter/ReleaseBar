@@ -809,5 +809,5 @@ export function authDependentAppShellHeaders(request: Request, env: Env): Record
 }
 
 export function isAdminLogin(login: string): boolean {
-  return login.toLowerCase() === "steipete";
+  return login.toLowerCase() === "lionrooter";
 }

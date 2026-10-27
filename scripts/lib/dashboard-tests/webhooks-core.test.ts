@@ -11,6 +11,7 @@ import type {
 import worker, { DashboardBuildLock } from "../../../worker/index.js";
 import {
   durableLocks,
+  fixtureRequest,
   kvStore,
   testDashboard,
   testProject,
@@ -312,7 +313,7 @@ test("signed GitHub webhooks coalesce bursts and enqueue authoritative refreshes
   const send = async (event: string, delivery: string, payload: unknown) => {
     const body = JSON.stringify(payload);
     const response = await worker.fetch(
-      new Request("https://release.bar/api/github/webhook", {
+      fixtureRequest("/api/github/webhook", {
         method: "POST",
         headers: {
           "content-type": "application/json",
@@ -391,8 +392,8 @@ test("signed GitHub webhooks coalesce bursts and enqueue authoritative refreshes
     ...overrides,
     updated_at: new Date((repositoryObservation += 1_000)).toISOString(),
   });
-  const readDashboard = async (url = "https://release.bar/api/owner") => {
-    const response = await worker.fetch(new Request(url), env, {
+  const readDashboard = async (path = "/api/owner") => {
+    const response = await worker.fetch(fixtureRequest(path), env, {
       waitUntil: () => undefined,
     });
     assert.equal(response.status, 200);
@@ -400,7 +401,7 @@ test("signed GitHub webhooks coalesce bursts and enqueue authoritative refreshes
   };
   try {
     const oversized = await worker.fetch(
-      new Request("https://release.bar/api/github/webhook", {
+      fixtureRequest("/api/github/webhook", {
         method: "POST",
         headers: {
           "content-length": String(2 * 1024 * 1024 + 1),
@@ -429,7 +430,7 @@ test("signed GitHub webhooks coalesce bursts and enqueue authoritative refreshes
     );
     const counted = await readDashboard();
     assert.equal(counted.projects[0]?.openIssues, 3);
-    const combinedCounted = await readDashboard("https://release.bar/api/owner?owners=other");
+    const combinedCounted = await readDashboard("/api/owner?owners=other");
     assert.equal(combinedCounted.projects[0]?.openIssues, 3);
     assert.equal(combinedCounted.cache?.countsUpdatedAt, combinedCountsUpdatedAt);
     const countedSnapshot = JSON.parse((await cache.get("owner-metadata:v1:owner")) ?? "{}") as {
@@ -689,7 +690,7 @@ test("signed GitHub webhooks coalesce bursts and enqueue authoritative refreshes
       }),
     );
     const privateDiscover = await worker.fetch(
-      new Request("https://release.bar/api/_discover?period=week"),
+      fixtureRequest("/api/_discover?period=week"),
       env,
       { waitUntil: () => undefined },
     );
@@ -749,7 +750,7 @@ test("signed GitHub webhooks coalesce bursts and enqueue authoritative refreshes
       } satisfies OwnerActivityPayload),
     );
     const privateActivity = await worker.fetch(
-      new Request("https://release.bar/api/contributor/activity?range=week"),
+      fixtureRequest("/api/contributor/activity?range=week"),
       env,
       { waitUntil: () => undefined },
     );
@@ -800,7 +801,7 @@ test("signed GitHub webhooks coalesce bursts and enqueue authoritative refreshes
     ]);
     assert.equal((await readDashboard()).projects.length, 0);
     const stalePrivateDetail = await worker.fetch(
-      new Request("https://release.bar/api/repos/owner/repo"),
+      fixtureRequest("/api/repos/owner/repo"),
       env,
       { waitUntil: () => undefined },
     );

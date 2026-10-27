@@ -3,7 +3,7 @@ import test from "node:test";
 import { dashboardCacheKey } from "../dashboard.js";
 import type { RefreshJob, RefreshTarget } from "../../../src/types.js";
 import worker from "../../../worker/index.js";
-import { kvStore, signedJson, testDashboard, testProject } from "../dashboard-test-harness.js";
+import { fixtureRequest, kvStore, signedJson, testDashboard, testProject } from "../dashboard-test-harness.js";
 
 test("worker scheduler preserves queued backlog jobs until reservation expiry", async () => {
   const sessionId = "session-admin-stale-queued";
@@ -43,10 +43,10 @@ test("worker scheduler preserves queued backlog jobs until reservation expiry", 
     [`auth:session:${sessionId}`]: JSON.stringify({
       user: {
         id: 1,
-        login: "steipete",
+        login: "lionrooter",
         name: null,
         avatarUrl: "https://avatars.githubusercontent.com/u/1",
-        url: "https://github.com/steipete",
+        url: "https://github.com/lionrooter",
       },
       accessToken: "user-token",
       iat: exp - 600,
@@ -68,7 +68,7 @@ test("worker scheduler preserves queued backlog jobs until reservation expiry", 
     },
   };
   const request = () =>
-    new Request("https://release.bar/api/admin/scheduler/run", {
+    fixtureRequest("/api/admin/scheduler/run", {
       method: "POST",
       headers: { cookie: `rd_session=${authCookie}` },
     });
@@ -120,10 +120,10 @@ test("worker clears fallback reservations after active-job scans fail", async ()
     [`auth:session:${sessionId}`]: JSON.stringify({
       user: {
         id: 1,
-        login: "steipete",
+        login: "lionrooter",
         name: null,
         avatarUrl: "https://avatars.githubusercontent.com/u/1",
-        url: "https://github.com/steipete",
+        url: "https://github.com/lionrooter",
       },
       accessToken: "user-token",
       iat: exp - 600,
@@ -162,7 +162,7 @@ test("worker clears fallback reservations after active-job scans fail", async ()
     },
   };
   const request = () =>
-    new Request("https://release.bar/api/admin/scheduler/run", {
+    fixtureRequest("/api/admin/scheduler/run", {
       method: "POST",
       headers: { cookie: `rd_session=${authCookie}` },
     });
@@ -204,10 +204,10 @@ test("worker scheduler falls back when the reservation Durable Object is unavail
     [`auth:session:${sessionId}`]: JSON.stringify({
       user: {
         id: 1,
-        login: "steipete",
+        login: "lionrooter",
         name: null,
         avatarUrl: "https://avatars.githubusercontent.com/u/1",
-        url: "https://github.com/steipete",
+        url: "https://github.com/lionrooter",
       },
       accessToken: "user-token",
       iat: exp - 600,
@@ -224,7 +224,7 @@ test("worker scheduler falls back when the reservation Durable Object is unavail
   };
 
   const response = await worker.fetch(
-    new Request("https://release.bar/api/admin/scheduler/run", {
+    fixtureRequest("/api/admin/scheduler/run", {
       method: "POST",
       headers: { cookie: `rd_session=${authCookie}` },
     }),
@@ -256,10 +256,10 @@ test("worker admin GitHub access ignores expired shared quota cooldowns", async 
     [`auth:session:${sessionId}`]: JSON.stringify({
       user: {
         id: 1,
-        login: "steipete",
+        login: "lionrooter",
         name: null,
         avatarUrl: "https://avatars.githubusercontent.com/u/1",
-        url: "https://github.com/steipete",
+        url: "https://github.com/lionrooter",
       },
       accessToken: "user-token",
       iat: exp - 600,
@@ -284,7 +284,7 @@ test("worker admin GitHub access ignores expired shared quota cooldowns", async 
   });
 
   const response = await worker.fetch(
-    new Request("https://release.bar/api/admin/github-access?hours=1", {
+    fixtureRequest("/api/admin/github-access?hours=1", {
       headers: { cookie: `rd_session=${authCookie}` },
     }),
     {
@@ -308,10 +308,10 @@ test("worker admin GitHub access keeps longest active shared quota cooldown", as
     [`auth:session:${sessionId}`]: JSON.stringify({
       user: {
         id: 1,
-        login: "steipete",
+        login: "lionrooter",
         name: null,
         avatarUrl: "https://avatars.githubusercontent.com/u/1",
-        url: "https://github.com/steipete",
+        url: "https://github.com/lionrooter",
       },
       accessToken: "user-token",
       iat: exp - 600,
@@ -336,7 +336,7 @@ test("worker admin GitHub access keeps longest active shared quota cooldown", as
   });
 
   const response = await worker.fetch(
-    new Request("https://release.bar/api/admin/github-access?hours=1", {
+    fixtureRequest("/api/admin/github-access?hours=1", {
       headers: { cookie: `rd_session=${authCookie}` },
     }),
     {
@@ -376,10 +376,10 @@ test("worker admin scheduler defers shared quota paused targets even with missin
     [`auth:session:${sessionId}`]: JSON.stringify({
       user: {
         id: 1,
-        login: "steipete",
+        login: "lionrooter",
         name: null,
         avatarUrl: "https://avatars.githubusercontent.com/u/1",
-        url: "https://github.com/steipete",
+        url: "https://github.com/lionrooter",
       },
       accessToken: "user-token",
       iat: exp - 600,
@@ -389,7 +389,7 @@ test("worker admin scheduler defers shared quota paused targets even with missin
   });
 
   const response = await worker.fetch(
-    new Request("https://release.bar/api/admin/scheduler/run", {
+    fixtureRequest("/api/admin/scheduler/run", {
       method: "POST",
       headers: { cookie: `rd_session=${authCookie}` },
     }),
@@ -437,10 +437,10 @@ test("worker admin scheduler lets app-token targets bypass shared quota pauses",
     [`auth:session:${sessionId}`]: JSON.stringify({
       user: {
         id: 1,
-        login: "steipete",
+        login: "lionrooter",
         name: null,
         avatarUrl: "https://avatars.githubusercontent.com/u/1",
-        url: "https://github.com/steipete",
+        url: "https://github.com/lionrooter",
       },
       accessToken: "user-token",
       iat: exp - 600,
@@ -461,7 +461,7 @@ test("worker admin scheduler lets app-token targets bypass shared quota pauses",
   });
 
   const response = await worker.fetch(
-    new Request("https://release.bar/api/admin/scheduler/run", {
+    fixtureRequest("/api/admin/scheduler/run", {
       method: "POST",
       headers: { cookie: `rd_session=${authCookie}` },
     }),
@@ -511,10 +511,10 @@ test("worker admin scheduler uses app registry coverage without minting tokens",
     [`auth:session:${sessionId}`]: JSON.stringify({
       user: {
         id: 1,
-        login: "steipete",
+        login: "lionrooter",
         name: null,
         avatarUrl: "https://avatars.githubusercontent.com/u/1",
-        url: "https://github.com/steipete",
+        url: "https://github.com/lionrooter",
       },
       accessToken: "user-token",
       iat: exp - 600,
@@ -534,7 +534,7 @@ test("worker admin scheduler uses app registry coverage without minting tokens",
   });
 
   const response = await worker.fetch(
-    new Request("https://release.bar/api/admin/scheduler/run", {
+    fixtureRequest("/api/admin/scheduler/run", {
       method: "POST",
       headers: { cookie: `rd_session=${authCookie}` },
     }),
@@ -590,10 +590,10 @@ test("worker admin scheduler bypasses shared quota defer time with app coverage"
     [`auth:session:${sessionId}`]: JSON.stringify({
       user: {
         id: 1,
-        login: "steipete",
+        login: "lionrooter",
         name: null,
         avatarUrl: "https://avatars.githubusercontent.com/u/1",
-        url: "https://github.com/steipete",
+        url: "https://github.com/lionrooter",
       },
       accessToken: "user-token",
       iat: exp - 600,
@@ -616,7 +616,7 @@ test("worker admin scheduler bypasses shared quota defer time with app coverage"
   });
 
   const response = await worker.fetch(
-    new Request("https://release.bar/api/admin/scheduler/run", {
+    fixtureRequest("/api/admin/scheduler/run", {
       method: "POST",
       headers: { cookie: `rd_session=${authCookie}` },
     }),
@@ -664,10 +664,10 @@ test("worker scheduler marks jobs failed when queue delivery fails", async () =>
     [`auth:session:${sessionId}`]: JSON.stringify({
       user: {
         id: 1,
-        login: "steipete",
+        login: "lionrooter",
         name: null,
         avatarUrl: "https://avatars.githubusercontent.com/u/1",
-        url: "https://github.com/steipete",
+        url: "https://github.com/lionrooter",
       },
       accessToken: "user-token",
       iat: exp - 600,
@@ -678,7 +678,7 @@ test("worker scheduler marks jobs failed when queue delivery fails", async () =>
 
   await assert.rejects(
     worker.fetch(
-      new Request("https://release.bar/api/admin/scheduler/run", {
+      fixtureRequest("/api/admin/scheduler/run", {
         method: "POST",
         headers: { cookie: `rd_session=${authCookie}` },
       }),

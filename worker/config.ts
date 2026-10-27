@@ -17,6 +17,14 @@ export type UserTrustSignal = {
   tier: AudienceScoreTier;
 };
 
+export const defaultCanonicalDomain = "releasebar.lionroot.ai";
+
+export function canonicalDomainFromEnv(env: {
+  RELEASEDECK_CANONICAL_DOMAIN?: string;
+}): string {
+  return env.RELEASEDECK_CANONICAL_DOMAIN ?? defaultCanonicalDomain;
+}
+
 export const fullTtlMs = 60 * 60 * 1000;
 export const dashboardStorageTtlSeconds = 90 * 24 * 60 * 60;
 export const progressTtlSeconds = 7 * 24 * 60 * 60;

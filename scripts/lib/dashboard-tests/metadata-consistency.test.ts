@@ -3,7 +3,13 @@ import test from "node:test";
 import { dashboardCacheKey } from "../dashboard.js";
 import type { DashboardPayload, Project, RefreshTarget } from "../../../src/types.js";
 import worker, { DashboardBuildLock } from "../../../worker/index.js";
-import { durableLocks, kvStore, testDashboard, testProject } from "../dashboard-test-harness.js";
+import {
+  durableLocks,
+  fixtureRequest,
+  kvStore,
+  testDashboard,
+  testProject,
+} from "../dashboard-test-harness.js";
 
 test("worker serves fresh dashboard cache before GitHub App token discovery", async () => {
   const now = new Date().toISOString();
@@ -63,7 +69,7 @@ test("worker serves fresh dashboard cache before GitHub App token discovery", as
   try {
     const waits: Promise<unknown>[] = [];
     const response = await worker.fetch(
-      new Request("https://release.bar/api/owner"),
+      fixtureRequest("/api/owner"),
       {
         DASHBOARD_CACHE: cache,
         GITHUB_APP_ID: "1",
@@ -125,7 +131,7 @@ test("owner metadata does not overwrite newer dashboard counts", async () => {
   });
 
   const response = await worker.fetch(
-    new Request("https://release.bar/api/owner"),
+    fixtureRequest("/api/owner"),
     { DASHBOARD_CACHE: cache },
     { waitUntil: () => undefined },
   );
@@ -175,7 +181,7 @@ test("owner metadata compares count snapshots against count freshness", async ()
   });
 
   const response = await worker.fetch(
-    new Request("https://release.bar/api/owner"),
+    fixtureRequest("/api/owner"),
     { DASHBOARD_CACHE: cache },
     { waitUntil: () => undefined },
   );
@@ -271,7 +277,7 @@ test("owner count overlays update repositories absent from a narrow metadata sna
   );
   assert.equal(response.ok, true);
 
-  const dashboard = await worker.fetch(new Request("https://release.bar/api/owner"), env, {
+  const dashboard = await worker.fetch(fixtureRequest("/api/owner"), env, {
     waitUntil: () => undefined,
   });
   assert.equal(dashboard.status, 200);
@@ -321,7 +327,7 @@ test("owner snapshots only advance count freshness when they cover every display
   });
 
   const response = await worker.fetch(
-    new Request("https://release.bar/api/owner"),
+    fixtureRequest("/api/owner"),
     { DASHBOARD_CACHE: cache },
     { waitUntil: () => undefined },
   );
@@ -421,7 +427,7 @@ test("partial owner count scans expose matched repository counts without advanci
   assert.equal(snapshot.projectCountsUpdatedAt?.["owner/repo"], partialAt);
   assert.equal(snapshot.projectCountsUpdatedAt?.["owner/sibling"], initialAt);
 
-  const response = await worker.fetch(new Request("https://release.bar/api/owner"), env, {
+  const response = await worker.fetch(fixtureRequest("/api/owner"), env, {
     waitUntil: () => undefined,
   });
   assert.equal(response.status, 200);
@@ -591,7 +597,7 @@ test("combined dashboards do not merge counts using another owner's oldest times
   });
 
   const response = await worker.fetch(
-    new Request("https://release.bar/api/owner?owners=other"),
+    fixtureRequest("/api/owner?owners=other"),
     { DASHBOARD_CACHE: cache },
     { waitUntil: () => undefined },
   );
@@ -643,7 +649,7 @@ test("older owner snapshots do not overwrite newer dashboard fields", async () =
   });
 
   const response = await worker.fetch(
-    new Request("https://release.bar/api/owner"),
+    fixtureRequest("/api/owner"),
     { DASHBOARD_CACHE: cache },
     { waitUntil: () => undefined },
   );
@@ -697,7 +703,7 @@ test("targeted owner metadata updates do not refresh sibling repositories", asyn
   });
 
   const response = await worker.fetch(
-    new Request("https://release.bar/api/owner"),
+    fixtureRequest("/api/owner"),
     { DASHBOARD_CACHE: cache },
     { waitUntil: () => undefined },
   );

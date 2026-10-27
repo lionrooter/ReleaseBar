@@ -3,7 +3,7 @@ import test from "node:test";
 import { dashboardCacheKey } from "../dashboard.js";
 import type { DashboardPayload, RefreshJob, RefreshTarget } from "../../../src/types.js";
 import worker from "../../../worker/index.js";
-import { kvStore, testProject } from "../dashboard-test-harness.js";
+import { fixtureRequest, kvStore, testProject } from "../dashboard-test-harness.js";
 
 test("worker does not restore stale KV progress after an authoritative Durable Object miss", async () => {
   const key = dashboardCacheKey({
@@ -386,7 +386,7 @@ test("worker tombstones failed Durable Object progress deletion before publishin
 
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/delete-failure?unreleased=false"),
+      fixtureRequest("/api/delete-failure?unreleased=false"),
       {
         DASHBOARD_CACHE: cache,
         DASHBOARD_LOCKS: locks,

@@ -6,6 +6,19 @@ export const corsHeaders = {
 
 export const workerFetch: typeof fetch = (input, init) => fetch(input, init);
 
+export function sameOriginWriteForbidden(request: Request): Response | null {
+  const url = new URL(request.url);
+  const origin = request.headers.get("origin");
+  if (origin && origin !== url.origin) {
+    return jsonResponse({ error: "forbidden" }, 403, { "cache-control": "no-store" });
+  }
+  const host = request.headers.get("host");
+  if (host && host !== url.host) {
+    return jsonResponse({ error: "forbidden" }, 403, { "cache-control": "no-store" });
+  }
+  return null;
+}
+
 export function jsonResponse(
   body: unknown,
   status = 200,

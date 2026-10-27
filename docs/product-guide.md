@@ -16,7 +16,7 @@ The settings panel can add public users, organizations, or explicit repositories
 - `forks=true` to include forks
 - `archived=true` to include archived repositories
 - `unreleased=false` to hide repositories without a GitHub release
-- `owners=openclaw,steipete` to add public owners
+- `owners=openclaw,lionrooter` to add public owners. Do not use a `steipete` owner query as the fork example.
 - `repos=owner/name` to add explicit public repositories
 
 Custom URLs accept up to eight added public sources. Settings can hide visible owners or repositories locally without changing the shared cache. Signed-in dashboard owners can save added sources and local visibility as the public default for their clean owner route.

@@ -8,7 +8,7 @@ import {
   gitHubRepositorySchema,
   tryJsonParse,
 } from "./schemas.js";
-import { initWasm, Resvg } from "@resvg/resvg-wasm";
+import { initWasm, Resvg, type InitInput } from "@resvg/resvg-wasm";
 import * as v from "valibot";
 import {
   escapeHtml,
@@ -20,7 +20,9 @@ import {
 import { releaseProject } from "./audience-data.js";
 import { bestInstallationToken } from "./auth-tokens.js";
 import {
+  canonicalDomainFromEnv,
   dashboardStorageTtlSeconds,
+  defaultCanonicalDomain,
   maxDisplayStaleMs,
   repoDetailCacheTtlMs,
   socialRepoCachePrefix,
@@ -62,6 +64,10 @@ export function socialLabel(url: URL): string {
 
 export function socialPreviewTitle(label: string): string {
   return `ReleaseBar release freshness dashboard for ${label}`;
+}
+
+export function socialPreviewDescription(label: string): string {
+  return `Release freshness dashboard for ${label}: latest versions, stale releases, commits since release, issues, PRs, and CI.`;
 }
 
 export type SocialCard = {
@@ -310,10 +316,14 @@ export async function socialCardForLabel(
   };
 }
 
-export async function socialSvg(card: SocialCard): Promise<string> {
+export async function socialSvg(
+  card: SocialCard,
+  canonicalDomain: string = defaultCanonicalDomain,
+): Promise<string> {
   const title = escapeHtml(socialLine(card.title, 42));
   const detail = escapeHtml(socialLine(card.detail, 68));
   const metric = escapeHtml(socialLine(card.metric, 58));
+  const brand = escapeHtml(canonicalDomain);
   const avatar = await socialAvatarDataUrl(card.avatarUrl);
   const initials = escapeHtml(socialAvatarInitials(card.title));
   const titleSize =
@@ -340,18 +350,27 @@ export async function socialSvg(card: SocialCard): Promise<string> {
   <text x="${titleX}" y="318" fill="#f2ffe9" font-family="JetBrains Mono, SFMono-Regular, ui-monospace, Menlo, Consolas, monospace" font-size="${titleSize}" font-weight="700" letter-spacing="0">${title}</text>
   <text x="96" y="424" fill="#a8ff6b" font-family="JetBrains Mono, SFMono-Regular, ui-monospace, Menlo, Consolas, monospace" font-size="34" font-weight="700" letter-spacing="0">${metric}</text>
   <text x="96" y="474" fill="#8f9b89" font-family="JetBrains Mono, SFMono-Regular, ui-monospace, Menlo, Consolas, monospace" font-size="28" letter-spacing="0">${detail}</text>
-  <text x="96" y="506" fill="#52604d" font-family="JetBrains Mono, SFMono-Regular, ui-monospace, Menlo, Consolas, monospace" font-size="24" letter-spacing="0">release.bar</text>
+  <text x="96" y="506" fill="#52604d" font-family="JetBrains Mono, SFMono-Regular, ui-monospace, Menlo, Consolas, monospace" font-size="24" letter-spacing="0">${brand}</text>
 </svg>`;
 }
 
-export async function socialImage(card: SocialCard): Promise<Response> {
-  const svg = await socialSvg(card);
+export async function socialImage(card: SocialCard, env: Env): Promise<Response> {
+  const svg = await socialSvg(card, canonicalDomainFromEnv(env));
   return new Response(svg, {
     headers: {
       "content-type": "image/svg+xml; charset=utf-8",
       "cache-control": "public, max-age=3600",
     },
   });
+}
+
+export async function initSocialRendererWasm(wasm: InitInput): Promise<void> {
+  try {
+    await initWasm(wasm);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (!/already(?: been)? initialized/i.test(message)) throw error;
+  }
 }
 
 export async function socialRendererBytes(request: Request, env: Env): Promise<Uint8Array[]> {
@@ -371,7 +390,7 @@ export async function socialRendererBytes(request: Request, env: Env): Promise<U
       ? await fetchAsset(socialRendererWasmAsset)
       : (await import("@resvg/resvg-wasm/index_bg.wasm")).default;
     const fontBuffers = await Promise.all(socialRendererFontAssets.map(fetchAsset));
-    await initWasm(wasm);
+    await initSocialRendererWasm(wasm);
     return fontBuffers;
   })().catch((error) => {
     socialRendererReady = null;
@@ -382,7 +401,7 @@ export async function socialRendererBytes(request: Request, env: Env): Promise<U
 
 export async function socialPng(card: SocialCard, request: Request, env: Env): Promise<Response> {
   const fontBuffers = await socialRendererBytes(request, env);
-  const svg = await socialSvg(card);
+  const svg = await socialSvg(card, canonicalDomainFromEnv(env));
   const resvg = new Resvg(svg, {
     font: {
       loadSystemFonts: false,

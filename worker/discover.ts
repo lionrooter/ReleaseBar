@@ -31,6 +31,7 @@ import { bestInstallationToken, sourceInstallationRegistryCovers } from "./auth-
 import { dashboardTotals } from "./build-progress.js";
 import {
   buildLockRefreshMs,
+  canonicalDomainFromEnv,
   dashboardSchemaVersion,
   discoverCacheTtlMs,
   discoverHydrateBatchSize,
@@ -139,7 +140,7 @@ export function discoverErrorPayload(
   return {
     title: "GitHub Hot",
     subtitle: `GitHub repository search for ${language ? `${language} projects ` : "projects "}${discoverPeriodLabel(period)}.`,
-    canonicalDomain: env.RELEASEDECK_CANONICAL_DOMAIN ?? "release.bar",
+    canonicalDomain: canonicalDomainFromEnv(env),
     generatedAt,
     owners: [],
     options: {
@@ -222,7 +223,7 @@ export async function discoverPayload(
     subtitle: `Popular public GitHub repositories active ${discoverPeriodLabel(period)}${
       language ? ` in ${language}` : ""
     }.`,
-    canonicalDomain: env.RELEASEDECK_CANONICAL_DOMAIN ?? "release.bar",
+    canonicalDomain: canonicalDomainFromEnv(env),
     generatedAt,
     owners: [],
     options: {

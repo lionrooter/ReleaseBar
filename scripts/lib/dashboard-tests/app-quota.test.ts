@@ -4,7 +4,13 @@ import test from "node:test";
 import { dashboardCacheKey } from "../dashboard.js";
 import type { DashboardPayload, RefreshJob } from "../../../src/types.js";
 import worker from "../../../worker/index.js";
-import { kvStore, signedJson, testDashboard, testProject } from "../dashboard-test-harness.js";
+import {
+  fixtureRequest,
+  kvStore,
+  signedJson,
+  testDashboard,
+  testProject,
+} from "../dashboard-test-harness.js";
 
 test("worker only exposes public selected installation repositories", async () => {
   const sessionId = "session-public-repos";
@@ -78,12 +84,9 @@ test("worker only exposes public selected installation repositories", async () =
   };
   try {
     const response = await worker.fetch(
-      new Request(
-        `https://release.bar/api/me?returnTo=${encodeURIComponent("/?repos=steipete/public-repo")}`,
-        {
-          headers: { cookie: `rd_session=${authCookie}` },
-        },
-      ),
+      fixtureRequest(`/api/me?returnTo=${encodeURIComponent("/?repos=steipete/public-repo")}`, {
+        headers: { cookie: `rd_session=${authCookie}` },
+      }),
       env,
       { waitUntil: () => undefined },
     );
@@ -93,12 +96,9 @@ test("worker only exposes public selected installation repositories", async () =
     assert.equal(body.installNeeded, false);
 
     const repoRoute = await worker.fetch(
-      new Request(
-        `https://release.bar/api/me?returnTo=${encodeURIComponent("/steipete/public-repo")}`,
-        {
-          headers: { cookie: `rd_session=${authCookie}` },
-        },
-      ),
+      fixtureRequest(`/api/me?returnTo=${encodeURIComponent("/steipete/public-repo")}`, {
+        headers: { cookie: `rd_session=${authCookie}` },
+      }),
       env,
       { waitUntil: () => undefined },
     );
@@ -107,12 +107,9 @@ test("worker only exposes public selected installation repositories", async () =
     assert.equal(repoRouteBody.installNeeded, false);
 
     const escapedRepoRoute = await worker.fetch(
-      new Request(
-        `https://release.bar/api/me?returnTo=${encodeURIComponent("/-/steipete/public-repo")}`,
-        {
-          headers: { cookie: `rd_session=${authCookie}` },
-        },
-      ),
+      fixtureRequest(`/api/me?returnTo=${encodeURIComponent("/-/steipete/public-repo")}`, {
+        headers: { cookie: `rd_session=${authCookie}` },
+      }),
       env,
       { waitUntil: () => undefined },
     );
@@ -173,7 +170,7 @@ test("worker allows mixed-account dashboards to use partitioned App quota", asyn
   };
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/me?returnTo=/openclaw?owners=steipete", {
+      fixtureRequest("/api/me?returnTo=/openclaw?owners=steipete", {
         headers: { cookie: `rd_session=${authCookie}` },
       }),
       env,
@@ -268,7 +265,7 @@ test("worker keeps signed-in mixed-account dashboards on shared release scans", 
   };
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/openclaw?owners=steipete", {
+      fixtureRequest("/api/openclaw?owners=steipete", {
         headers: { cookie: `rd_session=${authCookie}` },
       }),
       env,
@@ -348,7 +345,7 @@ test("worker keeps unsynced app-configured owner dashboards metadata-only", asyn
     throw new Error(`unexpected fetch ${url.pathname}`);
   };
   try {
-    const response = await worker.fetch(new Request("https://release.bar/api/owner"), env, {
+    const response = await worker.fetch(fixtureRequest("/api/owner"), env, {
       waitUntil: () => undefined,
     });
     assert.equal(response.status, 200);
@@ -478,7 +475,7 @@ test("worker uses GitHub App installation token for cold owner dashboards", asyn
   };
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/openclaw", {
+      fixtureRequest("/api/openclaw", {
         headers: { cookie: `rd_session=${authCookie}` },
       }),
       env,
@@ -576,7 +573,7 @@ test("worker uses registered source-owned app tokens for anonymous owner dashboa
     throw new Error(`unexpected fetch ${url.pathname}`);
   };
   try {
-    const response = await worker.fetch(new Request("https://release.bar/api/openclaw"), env, {
+    const response = await worker.fetch(fixtureRequest("/api/openclaw"), env, {
       waitUntil: (promise) => waits.push(promise),
     });
     assert.equal(response.status, 200);
@@ -660,7 +657,7 @@ test("worker keeps stale source installation coverage when discovery fails", asy
   };
 
   try {
-    const response = await worker.fetch(new Request("https://release.bar/api/openclaw"), env, {
+    const response = await worker.fetch(fixtureRequest("/api/openclaw"), env, {
       waitUntil: (promise) => waits.push(promise),
     });
     assert.equal(response.status, 200);

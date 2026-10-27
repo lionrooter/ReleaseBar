@@ -33,7 +33,8 @@ export type RouteOptions = {
 };
 
 export const workerApiOrigin = "";
-export const workersDevApiOrigin = "https://releasedeck-api.steipete.workers.dev";
+export const canonicalDomain = "releasebar.lionroot.ai";
+export const workersDevApiOrigin = `https://${canonicalDomain}`;
 const localWorkerApiPort = "8787";
 const ownerListKey = "owners";
 const repoListKey = "repos";

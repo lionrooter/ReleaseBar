@@ -458,6 +458,7 @@ export async function githubWebhookResponse(
   env: Env,
   _context: ExecutionContext,
 ): Promise<Response> {
+  // HMAC-only: GitHub deliveries are not browser writes. Do not apply sameOriginWriteForbidden.
   if (!env.GITHUB_WEBHOOK_SECRET) {
     return jsonResponse({ error: "webhook not configured" }, 503, {
       "cache-control": "no-store",

@@ -6,6 +6,7 @@ import type { Env, ExecutionContext } from "./runtime.js";
 import { hotIndexSchema, safeJsonParse, tryJsonParse } from "./schemas.js";
 import type { InitialPageData } from "./app-shell.js";
 import {
+  canonicalDomainFromEnv,
   dashboardCachePrefixes,
   type DashboardRequest,
   dashboardSchemaVersion,
@@ -546,7 +547,7 @@ export async function partialDashboardPayload(
     {
       title: "ReleaseBar",
       subtitle: dashboard.subtitle,
-      canonicalDomain: env.RELEASEDECK_CANONICAL_DOMAIN ?? "release.bar",
+      canonicalDomain: canonicalDomainFromEnv(env),
       generatedAt: generatedAt ?? new Date().toISOString(),
       owners: dashboard.owners,
       options: {
@@ -673,7 +674,7 @@ export function hotDashboardPayload(
   return {
     title: "ReleaseBar Hot",
     subtitle: "Release debt across recently requested public dashboards.",
-    canonicalDomain: env.RELEASEDECK_CANONICAL_DOMAIN ?? "release.bar",
+    canonicalDomain: canonicalDomainFromEnv(env),
     generatedAt,
     owners: [],
     options: {

@@ -11,7 +11,7 @@ import type {
   RepoAudiencePayload,
   TrustProfilePayload,
 } from "../src/types.js";
-import { jsonResponse } from "./http.js";
+import { jsonResponse, sameOriginWriteForbidden } from "./http.js";
 import type { Env, ExecutionContext } from "./runtime.js";
 import { gitHubRepositorySchema, type GitHubUserProfile } from "./schemas.js";
 import {
@@ -684,6 +684,8 @@ export async function repoAudienceBackfillResponse(request: Request, env: Env): 
   if (request.method !== "POST") {
     return jsonResponse({ error: "backfill requires POST" }, 405, { allow: "POST" });
   }
+  const forbidden = sameOriginWriteForbidden(request);
+  if (forbidden) return forbidden;
   const url = new URL(request.url);
   const [, , , rawOwner, rawRepo] = url.pathname.split("/");
   const owner = slugOwner(decodeURIComponent(rawOwner ?? ""));

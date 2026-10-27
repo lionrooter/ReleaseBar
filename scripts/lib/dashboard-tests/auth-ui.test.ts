@@ -6,6 +6,7 @@ import {
   primaryAuthTitleFor,
 } from "../../../src/auth-ui.js";
 import type { AuthPayload } from "../../../src/types.js";
+import { fixtureUrl } from "../dashboard-test-harness.js";
 
 function authPayload(overrides: Partial<AuthPayload> = {}): AuthPayload {
   return {
@@ -15,9 +16,9 @@ function authPayload(overrides: Partial<AuthPayload> = {}): AuthPayload {
     installations: [],
     installNeeded: false,
     installReason: null,
-    loginUrl: "https://release.bar/api/auth/login",
-    logoutUrl: "https://release.bar/api/auth/logout",
-    installUrl: "https://release.bar/api/auth/install",
+    loginUrl: fixtureUrl("/api/auth/login"),
+    logoutUrl: fixtureUrl("/api/auth/logout"),
+    installUrl: fixtureUrl("/api/auth/install"),
     appUrl: "https://github.com/apps/releasebar-app",
     ...overrides,
   };

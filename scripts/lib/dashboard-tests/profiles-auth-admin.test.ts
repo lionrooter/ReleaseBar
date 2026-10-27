@@ -10,7 +10,7 @@ import type {
   SchedulerAdminPayload,
 } from "../../../src/types.js";
 import worker from "../../../worker/index.js";
-import { kvStore, signedJson, testDashboard } from "../dashboard-test-harness.js";
+import { fixtureRequest, kvStore, signedJson, testDashboard } from "../dashboard-test-harness.js";
 
 test("worker discovers and stores source-owned app installs for anonymous dashboards", async () => {
   const { privateKey } = generateKeyPairSync("rsa", {
@@ -74,7 +74,7 @@ test("worker discovers and stores source-owned app installs for anonymous dashbo
     throw new Error(`unexpected fetch ${url.pathname}`);
   };
   try {
-    const response = await worker.fetch(new Request("https://release.bar/api/openclaw"), env, {
+    const response = await worker.fetch(fixtureRequest("/api/openclaw"), env, {
       waitUntil: (promise) => waits.push(promise),
     });
     assert.equal(response.status, 200);
@@ -190,7 +190,7 @@ test("worker saves owner public defaults and applies them to clean owner URLs", 
   };
   try {
     const save = await worker.fetch(
-      new Request("https://release.bar/api/profile/steipete", {
+      fixtureRequest("/api/profile/steipete", {
         method: "POST",
         headers: {
           cookie: `rd_session=${authCookie}`,
@@ -208,7 +208,7 @@ test("worker saves owner public defaults and applies them to clean owner URLs", 
     const saved = await save.json();
     assert.deepEqual(saved.profile.includeRepos, ["openclaw/peekaboo"]);
 
-    const response = await worker.fetch(new Request("https://release.bar/api/steipete"), env, {
+    const response = await worker.fetch(fixtureRequest("/api/steipete"), env, {
       waitUntil: (promise) => waits.push(promise),
     });
     assert.equal(response.status, 200, await response.clone().text());
@@ -243,7 +243,7 @@ test("worker only lets the dashboard owner save public defaults", async () => {
     }),
   };
   const response = await worker.fetch(
-    new Request("https://release.bar/api/profile/steipete", {
+    fixtureRequest("/api/profile/steipete", {
       method: "POST",
       headers: {
         cookie: `rd_session=${authCookie}`,
@@ -284,7 +284,7 @@ test("worker logout deletes the stored session and clears the cookie", async () 
   };
 
   const response = await worker.fetch(
-    new Request("https://release.bar/api/auth/logout?returnTo=/openclaw", {
+    fixtureRequest("/api/auth/logout?returnTo=/openclaw", {
       headers: { cookie: `rd_session=${authCookie}` },
     }),
     env,
@@ -299,7 +299,7 @@ test("worker logout deletes the stored session and clears the cookie", async () 
 
 test("worker login returns 503 when GitHub App is not configured", async () => {
   const response = await worker.fetch(
-    new Request("https://release.bar/api/auth/login"),
+    fixtureRequest("/api/auth/login"),
     { DASHBOARD_CACHE: kvStore() },
     { waitUntil: () => undefined },
   );
@@ -347,10 +347,10 @@ test("worker admin scheduler requires an admin session and reports refresh targe
     [`auth:session:${sessionId}`]: JSON.stringify({
       user: {
         id: 1,
-        login: "steipete",
+        login: "lionrooter",
         name: null,
         avatarUrl: "https://avatars.githubusercontent.com/u/1",
-        url: "https://github.com/steipete",
+        url: "https://github.com/lionrooter",
       },
       accessToken: "user-token",
       iat: exp - 600,
@@ -396,14 +396,14 @@ test("worker admin scheduler requires an admin session and reports refresh targe
   };
 
   const anonymous = await worker.fetch(
-    new Request("https://release.bar/api/admin/scheduler"),
+    fixtureRequest("/api/admin/scheduler"),
     env,
     { waitUntil: () => undefined },
   );
   assert.equal(anonymous.status, 401);
 
   const nonAdmin = await worker.fetch(
-    new Request("https://release.bar/api/admin/scheduler", {
+    fixtureRequest("/api/admin/scheduler", {
       headers: { cookie: `rd_session=${otherAuthCookie}` },
     }),
     env,
@@ -412,7 +412,7 @@ test("worker admin scheduler requires an admin session and reports refresh targe
   assert.equal(nonAdmin.status, 403);
 
   const response = await worker.fetch(
-    new Request("https://release.bar/api/admin/scheduler", {
+    fixtureRequest("/api/admin/scheduler", {
       headers: { cookie: `rd_session=${authCookie}` },
     }),
     env,
@@ -430,7 +430,7 @@ test("worker admin scheduler requires an admin session and reports refresh targe
   assert.equal("auth" in body, false);
 
   const access = await worker.fetch(
-    new Request("https://release.bar/api/admin/github-access?hours=1", {
+    fixtureRequest("/api/admin/github-access?hours=1", {
       headers: { cookie: `rd_session=${authCookie}` },
     }),
     env,
@@ -442,7 +442,7 @@ test("worker admin scheduler requires an admin session and reports refresh targe
   assert.equal(accessBody.topRoutes[0]?.route, "graphql");
 
   const installations = await worker.fetch(
-    new Request("https://release.bar/api/admin/installations", {
+    fixtureRequest("/api/admin/installations", {
       headers: { cookie: `rd_session=${authCookie}` },
     }),
     env,
@@ -454,7 +454,7 @@ test("worker admin scheduler requires an admin session and reports refresh targe
   assert.equal(installationBody.counterCount, 0);
 
   const run = await worker.fetch(
-    new Request("https://release.bar/api/admin/scheduler/run", {
+    fixtureRequest("/api/admin/scheduler/run", {
       method: "POST",
       headers: { cookie: `rd_session=${authCookie}` },
     }),
@@ -476,10 +476,10 @@ test("worker admin installation summary bounds record and counter reads", async 
     [`auth:session:${sessionId}`]: JSON.stringify({
       user: {
         id: 1,
-        login: "steipete",
+        login: "lionrooter",
         name: null,
         avatarUrl: "https://avatars.githubusercontent.com/u/1",
-        url: "https://github.com/steipete",
+        url: "https://github.com/lionrooter",
       },
       accessToken: "user-token",
       iat: exp - 600,
@@ -514,7 +514,7 @@ test("worker admin installation summary bounds record and counter reads", async 
   };
 
   const response = await worker.fetch(
-    new Request("https://release.bar/api/admin/installations", {
+    fixtureRequest("/api/admin/installations", {
       headers: { cookie: `rd_session=${authCookie}` },
     }),
     {
@@ -543,10 +543,10 @@ test("worker scheduler rotates bounded current-schema target pages", async () =>
     [`auth:session:${sessionId}`]: JSON.stringify({
       user: {
         id: 1,
-        login: "steipete",
+        login: "lionrooter",
         name: null,
         avatarUrl: "https://avatars.githubusercontent.com/u/1",
-        url: "https://github.com/steipete",
+        url: "https://github.com/lionrooter",
       },
       accessToken: "user-token",
       iat: exp - 600,
@@ -593,7 +593,7 @@ test("worker scheduler rotates bounded current-schema target pages", async () =>
   const cache = kvStore(entries);
   const run = async () => {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/admin/scheduler/run", {
+      fixtureRequest("/api/admin/scheduler/run", {
         method: "POST",
         headers: { cookie: `rd_session=${authCookie}` },
       }),
@@ -620,7 +620,7 @@ test("worker scheduler rotates bounded current-schema target pages", async () =>
   assert.equal(secondState.targetCursor, undefined);
 
   const admin = await worker.fetch(
-    new Request("https://release.bar/api/admin/scheduler", {
+    fixtureRequest("/api/admin/scheduler", {
       headers: { cookie: `rd_session=${authCookie}` },
     }),
     {

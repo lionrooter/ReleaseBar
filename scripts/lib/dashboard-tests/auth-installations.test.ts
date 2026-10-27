@@ -4,12 +4,18 @@ import test from "node:test";
 import { dashboardCacheKey } from "../dashboard.js";
 import type { RefreshJob } from "../../../src/types.js";
 import worker from "../../../worker/index.js";
-import { kvStore, signedJson, testDashboard } from "../dashboard-test-harness.js";
+import {
+  fixtureRequest,
+  fixtureUrl,
+  kvStore,
+  signedJson,
+  testDashboard,
+} from "../dashboard-test-harness.js";
 
 test("worker rejects oversized custom source requests", async () => {
   const owners = Array.from({ length: 9 }, (_, index) => `owner-${index}`).join(",");
   const response = await worker.fetch(
-    new Request(`https://release.bar/api/dashboard?owners=${owners}`),
+    fixtureRequest(`/api/dashboard?owners=${owners}`),
     {},
     { waitUntil: () => undefined },
   );
@@ -28,7 +34,7 @@ test("worker exposes GitHub App auth endpoints", async () => {
   };
   const context = { waitUntil: () => undefined };
 
-  const anonymous = await worker.fetch(new Request("https://release.bar/api/me"), env, context);
+  const anonymous = await worker.fetch(fixtureRequest("/api/me"), env, context);
   assert.equal(anonymous.status, 200);
   assert.deepEqual(await anonymous.json(), {
     configured: true,
@@ -37,14 +43,14 @@ test("worker exposes GitHub App auth endpoints", async () => {
     installations: [],
     installNeeded: false,
     installReason: null,
-    loginUrl: "https://release.bar/api/auth/login",
-    logoutUrl: "https://release.bar/api/auth/logout",
-    installUrl: "https://release.bar/api/auth/install",
+    loginUrl: fixtureUrl("/api/auth/login"),
+    logoutUrl: fixtureUrl("/api/auth/logout"),
+    installUrl: fixtureUrl("/api/auth/install"),
     appUrl: "https://github.com/apps/releasebar-app",
   });
 
   const login = await worker.fetch(
-    new Request("https://release.bar/api/auth/login?returnTo=/openclaw?owners=steipete"),
+    fixtureRequest("/api/auth/login?returnTo=/openclaw?owners=steipete"),
     env,
     context,
   );
@@ -52,12 +58,12 @@ test("worker exposes GitHub App auth endpoints", async () => {
   const location = login.headers.get("location") ?? "";
   assert.equal(location.startsWith("https://github.com/login/oauth/authorize?"), true);
   assert.match(location, /client_id=Iv123/);
-  assert.match(location, /redirect_uri=https%3A%2F%2Frelease.bar%2Fapi%2Fauth%2Fcallback/);
+  assert.equal(new URL(location).searchParams.get("redirect_uri"), fixtureUrl("/api/auth/callback"));
   assert.equal(new URL(location).searchParams.has("scope"), false);
   assert.match(login.headers.get("set-cookie") ?? "", /rd_oauth_state_[^=]+=.+HttpOnly/);
 
   const badCallback = await worker.fetch(
-    new Request("https://release.bar/api/auth/callback?code=x&state=bad"),
+    fixtureRequest("/api/auth/callback?code=x&state=bad"),
     env,
     context,
   );
@@ -65,7 +71,7 @@ test("worker exposes GitHub App auth endpoints", async () => {
   assert.equal((await env.DASHBOARD_CACHE.list({ prefix: "auth:funnel:v1:" })).keys.length, 0);
 
   const install = await worker.fetch(
-    new Request("https://release.bar/api/auth/install?returnTo=/openclaw"),
+    fixtureRequest("/api/auth/install?returnTo=/openclaw"),
     env,
     context,
   );
@@ -87,7 +93,7 @@ test("worker binds OAuth callbacks to the initiating browser", async () => {
   };
   const context = { waitUntil: () => undefined };
   const login = await worker.fetch(
-    new Request(`https://release.bar/api/auth/login?returnTo=${encodeURIComponent(returnTo)}`),
+    fixtureRequest(`/api/auth/login?returnTo=${encodeURIComponent(returnTo)}`),
     env,
     context,
   );
@@ -97,9 +103,7 @@ test("worker binds OAuth callbacks to the initiating browser", async () => {
   assert.equal(stateCookie.length < 256, true);
 
   const longLogin = await worker.fetch(
-    new Request(
-      `https://release.bar/api/auth/login?returnTo=${encodeURIComponent(`/openclaw?filter=${"x".repeat(5000)}`)}`,
-    ),
+    fixtureRequest(`/api/auth/login?returnTo=${encodeURIComponent(`/openclaw?filter=${"x".repeat(5000)}`)}`),
     env,
     context,
   );
@@ -134,13 +138,13 @@ test("worker binds OAuth callbacks to the initiating browser", async () => {
     throw new Error(`unexpected fetch ${url}`);
   };
   try {
-    const callbackUrl = `https://release.bar/api/auth/callback?code=code&state=${encodeURIComponent(state)}`;
-    const unbound = await worker.fetch(new Request(callbackUrl), env, context);
+    const callbackPath = `/api/auth/callback?code=code&state=${encodeURIComponent(state)}`;
+    const unbound = await worker.fetch(fixtureRequest(callbackPath), env, context);
     assert.equal(unbound.status, 400);
     assert.equal(oauthExchanges, 0);
 
     const callback = await worker.fetch(
-      new Request(callbackUrl, { headers: { cookie: stateCookie } }),
+      fixtureRequest(callbackPath, { headers: { cookie: stateCookie } }),
       env,
       context,
     );
@@ -200,7 +204,7 @@ test("worker queues shared cache warming after login discovers an installation",
   };
   const context = { waitUntil: (promise: Promise<unknown>) => waits.push(promise) };
   const login = await worker.fetch(
-    new Request("https://release.bar/api/auth/login?returnTo=/openclaw"),
+    fixtureRequest("/api/auth/login?returnTo=/openclaw"),
     env,
     context,
   );
@@ -245,10 +249,9 @@ test("worker queues shared cache warming after login discovers an installation",
   };
   try {
     const callback = await worker.fetch(
-      new Request(
-        `https://release.bar/api/auth/callback?code=code&state=${encodeURIComponent(state)}`,
-        { headers: { cookie: stateCookie } },
-      ),
+      fixtureRequest(`/api/auth/callback?code=code&state=${encodeURIComponent(state)}`, {
+        headers: { cookie: stateCookie },
+      }),
       env,
       context,
     );
@@ -322,7 +325,7 @@ test("worker remembers GitHub App installs without OAuth session", async () => {
   };
   try {
     const install = await worker.fetch(
-      new Request("https://release.bar/api/auth/install?installation_id=77&setup_action=install", {
+      fixtureRequest("/api/auth/install?installation_id=77&setup_action=install", {
         headers: { cookie: `rd_install_return=${installReturn}` },
       }),
       env,
@@ -394,7 +397,7 @@ test("worker reports GitHub App installation coverage for signed-in users", asyn
   };
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/me?returnTo=/openclaw", {
+      fixtureRequest("/api/me?returnTo=/openclaw", {
         headers: { cookie: `rd_session=${authCookie}` },
       }),
       env,
@@ -483,7 +486,7 @@ test("worker detects the signed-in user's GitHub App install with app auth fallb
   };
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/me?returnTo=/steipete", {
+      fixtureRequest("/api/me?returnTo=/steipete", {
         headers: { cookie: `rd_session=${authCookie}` },
       }),
       env,
@@ -541,7 +544,7 @@ test("worker does not prompt signed-in users to install the app for third-party 
   };
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/me?returnTo=/-/f/prompts.chat", {
+      fixtureRequest("/api/me?returnTo=/-/f/prompts.chat", {
         headers: { cookie: `rd_session=${authCookie}` },
       }),
       env,
@@ -595,7 +598,7 @@ test("worker still prompts signed-in users to install the app for owner dashboar
   };
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/me?returnTo=/openclaw", {
+      fixtureRequest("/api/me?returnTo=/openclaw", {
         headers: { cookie: `rd_session=${authCookie}` },
       }),
       env,
@@ -688,7 +691,7 @@ test("worker remembers a just-completed GitHub App install while GitHub catches 
   };
   try {
     const install = await worker.fetch(
-      new Request("https://release.bar/api/auth/install?installation_id=99&setup_action=install", {
+      fixtureRequest("/api/auth/install?installation_id=99&setup_action=install", {
         headers: { cookie: `rd_session=${authCookie}; rd_install_return=${installReturn}` },
       }),
       env,
@@ -706,7 +709,7 @@ test("worker remembers a just-completed GitHub App install while GitHub catches 
     assert.equal(remembered.repositorySelection, "all");
 
     const me = await worker.fetch(
-      new Request("https://release.bar/api/me?returnTo=/steipete", {
+      fixtureRequest("/api/me?returnTo=/steipete", {
         headers: { cookie: `rd_session=${authCookie}` },
       }),
       env,
@@ -757,7 +760,7 @@ test("worker ignores install callback acknowledgements without signed return sta
   };
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/auth/install?installation_id=99&setup_action=install", {
+      fixtureRequest("/api/auth/install?installation_id=99&setup_action=install", {
         headers: { cookie: `rd_session=${authCookie}` },
       }),
       env,
@@ -809,7 +812,7 @@ test("worker records server-verified install callbacks without signed return sta
   };
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/auth/install?installation_id=101&setup_action=install"),
+      fixtureRequest("/api/auth/install?installation_id=101&setup_action=install"),
       env,
       { waitUntil: () => undefined },
     );

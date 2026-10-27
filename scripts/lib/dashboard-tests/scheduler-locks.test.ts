@@ -3,7 +3,7 @@ import test from "node:test";
 import { dashboardCacheKey } from "../dashboard.js";
 import type { DashboardPayload, RefreshJob, RefreshTarget } from "../../../src/types.js";
 import worker, { DashboardBuildLock } from "../../../worker/index.js";
-import { kvStore, testDashboard, testProject } from "../dashboard-test-harness.js";
+import { fixtureRequest, kvStore, testDashboard, testProject } from "../dashboard-test-harness.js";
 
 test("worker Queue messages stay bounded when profile filters are large", async () => {
   const key = dashboardCacheKey({
@@ -606,7 +606,7 @@ test("worker falls back to KV progress when the Durable Object is unavailable", 
   };
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/owner"),
+      fixtureRequest("/api/owner"),
       {
         DASHBOARD_CACHE: cache,
         DASHBOARD_LOCKS: {

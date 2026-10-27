@@ -1,6 +1,6 @@
 import { dashboardCacheKey, slugOwner, validOwnerSlug } from "../scripts/lib/dashboard.js";
 import type { DashboardPayload, Owner } from "../src/types.js";
-import { corsHeaders, jsonResponse } from "./http.js";
+import { corsHeaders, jsonResponse, sameOriginWriteForbidden } from "./http.js";
 import type { Env, ExecutionContext } from "./runtime.js";
 import { rebuildingPayload, statusPayload, unresolvedDashboardRequest } from "./admin.js";
 import { ownerListFromUrl, repoListFromUrl, resolveOwners, uniqueSorted } from "./app-shell.js";
@@ -66,6 +66,10 @@ export async function ownerResponse(
   context: ExecutionContext,
 ): Promise<Response> {
   const url = new URL(request.url);
+  if (request.method === "POST") {
+    const forbidden = sameOriginWriteForbidden(request);
+    if (forbidden) return forbidden;
+  }
   const allowRefresh = allowRequestRefresh(request);
   const rawOwner = url.pathname.replace(/^\/api\//, "").split("/")[0] ?? "";
   const primaryOwner = rawOwner === "dashboard" ? null : slugOwner(rawOwner);

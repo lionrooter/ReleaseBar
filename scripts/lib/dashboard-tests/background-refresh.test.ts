@@ -6,7 +6,13 @@ import type {
   RepoDetailPayload,
 } from "../../../src/types.js";
 import worker from "../../../worker/index.js";
-import { crawlerRequest, kvStore, testProject } from "../dashboard-test-harness.js";
+import {
+  crawlerRequest,
+  fixtureRequest,
+  fixtureUrl,
+  kvStore,
+  testProject,
+} from "../dashboard-test-harness.js";
 
 test("worker throttles cached warming repository detail refreshes", async () => {
   const generatedAt = new Date().toISOString();
@@ -33,7 +39,7 @@ test("worker throttles cached warming repository detail refreshes", async () => 
   };
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/repos/acme/warmbar"),
+      fixtureRequest("/api/repos/acme/warmbar"),
       {
         DASHBOARD_CACHE: kvStore({
           "repo-detail:v4:acme/warmbar": JSON.stringify(payload),
@@ -76,7 +82,7 @@ test("worker refreshes cached warming repository detail after short grace window
   };
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/repos/acme/warmbar"),
+      fixtureRequest("/api/repos/acme/warmbar"),
       {
         DASHBOARD_CACHE: kvStore({
           "repo-detail:v4:acme/warmbar": JSON.stringify(payload),
@@ -126,7 +132,7 @@ test("worker serves stale repository detail to crawlers without refreshing", asy
   };
   try {
     const response = await worker.fetch(
-      crawlerRequest("https://release.bar/api/repos/acme/warmbar"),
+      crawlerRequest(fixtureUrl("/api/repos/acme/warmbar")),
       {
         DASHBOARD_CACHE: kvStore({
           "repo-detail:v4:acme/warmbar": JSON.stringify(payload),
@@ -155,18 +161,18 @@ test("worker keeps crawler-only auxiliary API misses off GitHub", async () => {
     throw new Error(`crawler auxiliary cache miss should not call GitHub ${String(input)}`);
   };
   try {
-    for (const url of [
-      "https://release.bar/api/kvark/activity?range=week",
-      "https://release.bar/api/users/kvark/trust",
-      "https://release.bar/api/repos/acme/coldbar/activity?range=week",
-      "https://release.bar/api/repos/acme/coldbar",
+    for (const path of [
+      "/api/kvark/activity?range=week",
+      "/api/users/kvark/trust",
+      "/api/repos/acme/coldbar/activity?range=week",
+      "/api/repos/acme/coldbar",
     ]) {
       const response = await worker.fetch(
-        crawlerRequest(url),
+        crawlerRequest(fixtureUrl(path)),
         { DASHBOARD_CACHE: kvStore(), GITHUB_TOKEN: "shared-token" },
         { waitUntil: () => undefined },
       );
-      assert.equal(response.status, 202, url);
+      assert.equal(response.status, 202, path);
       const body = (await response.json()) as { cache?: { state?: string; message?: string } };
       assert.equal(body.cache?.state, "warming");
       assert.match(body.cache?.message ?? "", /crawler/);
@@ -256,7 +262,7 @@ test("worker summarizes commits since release in the background", async () => {
   };
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/repos/acme/releasebar"),
+      fixtureRequest("/api/repos/acme/releasebar"),
       { DASHBOARD_CACHE: cache, GITHUB_TOKEN: "shared-token", OPENAI_API_KEY: "openai-token" },
       { waitUntil: (promise) => queued.push(promise) },
     );
@@ -360,7 +366,7 @@ test("worker summarizes recent repository activity in the background", async () 
   };
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/repos/acme/unreleased/activity?range=month"),
+      fixtureRequest("/api/repos/acme/unreleased/activity?range=month"),
       { DASHBOARD_CACHE: cache, GITHUB_TOKEN: "shared-token", OPENAI_API_KEY: "openai-token" },
       { waitUntil: (promise) => queued.push(promise) },
     );
@@ -469,7 +475,7 @@ test("worker hides activity from forks of repositories owned by the profile", as
   };
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/acme/activity?range=week"),
+      fixtureRequest("/api/acme/activity?range=week"),
       { DASHBOARD_CACHE: cache, GITHUB_TOKEN: "shared-token" },
       { waitUntil: () => undefined },
     );
@@ -639,7 +645,7 @@ test("worker summarizes public owner activity in the background", async () => {
   };
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/acme/activity?range=week"),
+      fixtureRequest("/api/acme/activity?range=week"),
       { DASHBOARD_CACHE: cache, GITHUB_TOKEN: "shared-token", OPENAI_API_KEY: "openai-token" },
       { waitUntil: (promise) => queued.push(promise) },
     );

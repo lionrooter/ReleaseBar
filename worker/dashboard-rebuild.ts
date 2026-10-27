@@ -39,6 +39,7 @@ import {
   type BuildLock,
   buildLockRefreshMs,
   buildLockTtlMs,
+  canonicalDomainFromEnv,
   type DashboardOwnerCredentials,
   type DashboardRequest,
   dashboardSchemaVersion,
@@ -431,7 +432,7 @@ export async function rebuild(
     const payload = await buildDashboard({
       title: "ReleaseBar",
       subtitle: dashboard.subtitle,
-      canonicalDomain: env.RELEASEDECK_CANONICAL_DOMAIN ?? "release.bar",
+      canonicalDomain: canonicalDomainFromEnv(env),
       owners: dashboard.owners,
       includeRepos: dashboard.includeRepos,
       excludeRepos: dashboard.profile?.hiddenRepos,
@@ -746,7 +747,7 @@ export async function refreshDashboardMetadataFirst(
     const payload = await buildDashboard({
       title: "ReleaseBar",
       subtitle: dashboard.subtitle,
-      canonicalDomain: env.RELEASEDECK_CANONICAL_DOMAIN ?? "release.bar",
+      canonicalDomain: canonicalDomainFromEnv(env),
       owners: dashboard.owners,
       includeRepos: dashboard.includeRepos,
       excludeRepos: dashboard.profile?.hiddenRepos,

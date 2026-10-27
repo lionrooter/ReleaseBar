@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { TrustProfilePayload } from "../../../src/types.js";
 import worker from "../../../worker/index.js";
-import { kvStore } from "../dashboard-test-harness.js";
+import { fixtureRequest, kvStore } from "../dashboard-test-harness.js";
 
 test("worker builds bounded trust profiles for people pages", async () => {
   const originalFetch = globalThis.fetch;
@@ -77,7 +77,7 @@ test("worker builds bounded trust profiles for people pages", async () => {
   };
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/users/principal/trust"),
+      fixtureRequest("/api/users/principal/trust"),
       env,
       { waitUntil: () => undefined },
     );
@@ -109,7 +109,7 @@ test("worker builds bounded trust profiles for people pages", async () => {
     assert.match(body.reasons.join(" "), /notable org: github/);
 
     const cached = await worker.fetch(
-      new Request("https://release.bar/api/users/principal/trust"),
+      fixtureRequest("/api/users/principal/trust"),
       env,
       { waitUntil: () => undefined },
     );
@@ -162,7 +162,7 @@ test("worker preserves bot tier for typed trust profiles", async () => {
   };
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/users/crawlerbot/trust"),
+      fixtureRequest("/api/users/crawlerbot/trust"),
       env,
       { waitUntil: () => undefined },
     );
@@ -226,7 +226,7 @@ test("worker uses registered app quota for anonymous trust profiles", async () =
   };
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/users/principal/trust"),
+      fixtureRequest("/api/users/principal/trust"),
       {
         DASHBOARD_CACHE: cache,
         GITHUB_APP_ID: "123",
@@ -313,7 +313,7 @@ test("worker returns org signal profiles for organization accounts", async () =>
   };
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/users/openclaw/trust"),
+      fixtureRequest("/api/users/openclaw/trust"),
       env,
       { waitUntil: () => undefined },
     );
@@ -446,7 +446,7 @@ test("worker refreshes stale trust profiles in the background", async () => {
   };
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/users/principal/trust"),
+      fixtureRequest("/api/users/principal/trust"),
       {
         DASHBOARD_CACHE: cache,
         GITHUB_TOKEN: "shared-token",

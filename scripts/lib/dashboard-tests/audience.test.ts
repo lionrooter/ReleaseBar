@@ -3,7 +3,13 @@ import { generateKeyPairSync } from "node:crypto";
 import test from "node:test";
 import type { AudienceRange, RepoAudiencePayload } from "../../../src/types.js";
 import worker from "../../../worker/index.js";
-import { crawlerRequest, kvStore, signedJson } from "../dashboard-test-harness.js";
+import {
+  crawlerRequest,
+  fixtureRequest,
+  fixtureUrl,
+  kvStore,
+  signedJson,
+} from "../dashboard-test-harness.js";
 
 test("worker builds cached repository audience from public stargazers", async () => {
   const originalFetch = globalThis.fetch;
@@ -276,7 +282,7 @@ test("worker builds cached repository audience from public stargazers", async ()
   };
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/repos/acme/releasebar/audience"),
+      fixtureRequest("/api/repos/acme/releasebar/audience"),
       env,
       { waitUntil: () => undefined },
     );
@@ -306,7 +312,7 @@ test("worker builds cached repository audience from public stargazers", async ()
     assert.equal(body.cache.quota?.source, "shared");
 
     const cached = await worker.fetch(
-      new Request("https://release.bar/api/repos/acme/releasebar/audience"),
+      fixtureRequest("/api/repos/acme/releasebar/audience"),
       env,
       { waitUntil: () => undefined },
     );
@@ -410,7 +416,7 @@ test("worker REST stargazer fallback samples newest stargazers", async () => {
   };
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/repos/acme/restbar/audience"),
+      fixtureRequest("/api/repos/acme/restbar/audience"),
       { DASHBOARD_CACHE: kvStore() },
       { waitUntil: () => undefined },
     );
@@ -457,7 +463,7 @@ test("worker serves stale repository audience caches to crawlers without refresh
   };
   try {
     const response = await worker.fetch(
-      crawlerRequest("https://release.bar/api/repos/acme/releasebar/audience"),
+      crawlerRequest(fixtureUrl("/api/repos/acme/releasebar/audience")),
       { DASHBOARD_CACHE: cache, GITHUB_TOKEN: "shared-token" },
       { waitUntil: () => undefined },
     );
@@ -474,7 +480,7 @@ test("worker serves stale repository audience caches to crawlers without refresh
 test("worker serves OpenAPI spec aliases for Swagger tooling", async () => {
   const env = { DASHBOARD_CACHE: kvStore() };
   for (const path of ["/openapi.json", "/api/openapi.json", "/api/swagger.json"]) {
-    const response = await worker.fetch(new Request(`https://release.bar${path}`), env, {
+    const response = await worker.fetch(fixtureRequest(path), env, {
       waitUntil: () => undefined,
     });
     assert.equal(response.status, 200);
@@ -510,7 +516,7 @@ test("worker rejects malformed nested owner API paths", async () => {
   };
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/openclaw/openclaw/audience"),
+      fixtureRequest("/api/openclaw/openclaw/audience"),
       { DASHBOARD_CACHE: kvStore() },
       { waitUntil: () => undefined },
     );
@@ -529,7 +535,7 @@ test("worker keeps unsynced app-configured audience GETs off shared quota", asyn
   };
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/repos/acme/releasebar/audience"),
+      fixtureRequest("/api/repos/acme/releasebar/audience"),
       {
         DASHBOARD_CACHE: kvStore(),
         GITHUB_APP_ID: "123",
@@ -554,7 +560,7 @@ test("worker only backfills repository audience caches with GitHub App quota", a
   };
   try {
     const denied = await worker.fetch(
-      new Request("https://release.bar/api/repos/acme/releasebar/audience/backfill", {
+      fixtureRequest("/api/repos/acme/releasebar/audience/backfill", {
         method: "POST",
       }),
       { DASHBOARD_CACHE: kvStore(), GITHUB_TOKEN: "shared-token" },
@@ -724,7 +730,7 @@ test("worker only backfills repository audience caches with GitHub App quota", a
   };
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/repos/acme/releasebar/audience/backfill", {
+      fixtureRequest("/api/repos/acme/releasebar/audience/backfill", {
         method: "POST",
         headers: { cookie: `rd_session=${authCookie}` },
       }),
@@ -746,7 +752,7 @@ test("worker only backfills repository audience caches with GitHub App quota", a
     assert.ok(appCalls > 0);
 
     const cached = await worker.fetch(
-      new Request("https://release.bar/api/repos/acme/releasebar/audience?range=week"),
+      fixtureRequest("/api/repos/acme/releasebar/audience?range=week"),
       env,
       { waitUntil: () => undefined },
     );

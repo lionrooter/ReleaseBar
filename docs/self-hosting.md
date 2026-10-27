@@ -55,7 +55,7 @@ For local code running on Cloudflare with real secrets and preview KV:
 npm run dev:worker:real
 ```
 
-Open `http://localhost:8787/steipete` or another owner route. Because `wrangler.toml` defines a KV `preview_id`, remote development warms preview storage rather than the production dashboard cache.
+Open `http://localhost:8787/lionrooter` or another configured owner route (`openclaw`, `lionroot-game-dev`, `fisher-family-code`, `lionroot-studio`). Because `wrangler.toml` defines a KV `preview_id`, remote development warms preview storage rather than the production dashboard cache. Do not use `/steipete` as the local-dev example.
 
 ## Cloudflare resources
 
@@ -66,7 +66,7 @@ Open `http://localhost:8787/steipete` or another owner route. Because `wrangler.
 - `DASHBOARD_LOCKS` as a Durable Object for single-flight builds, checkpoints, job reservations, and failure state
 - `REFRESH_QUEUE` for bounded background hydration and webhook work
 
-The Worker runs before static assets so `/api/*` stays dynamic and owner routes return the application shell. The deployed Cloudflare service remains named `releasedeck-api` for infrastructure continuity even though the product, repository, package, and configuration names are ReleaseBar and `releasebar`.
+The Worker runs before static assets so `/api/*` stays dynamic and owner routes return the application shell. This fork's Cloudflare Worker service is `lionroot-releasebar` on the OpenClaw account. Do not retarget `wrangler.toml` to upstream `releasedeck-api`.
 
 The shared `GITHUB_TOKEN` is the fallback quota bucket for sources without GitHub App coverage. Installed accounts use their own App quota. ReleaseBar defers optional enrichment before core release-health work when shared GitHub quota becomes constrained. Detailed cache, queue, and retry behavior is in [the refresh scheduler](refresh-scheduler.md).
 
@@ -83,7 +83,7 @@ Configure these Worker secrets to enable login and installation:
 
 `GITHUB_APP_ID` and `GITHUB_APP_PRIVATE_KEY` enable dedicated installation quota. Without them, users can still sign in, but dashboard rebuilds use the shared server token and cache. `GITHUB_APP_SLUG` is optional and defaults to `releasebar-app`.
 
-Set the GitHub App setup URL to `https://release.bar/api/auth/install` and enable redirect-on-update. Set the webhook URL to `https://release.bar/api/github/webhook`, use the same webhook secret in GitHub and Cloudflare, and subscribe to Issues, Pull requests, Push, Releases, and Repository events.
+Set the GitHub App setup URL to `https://releasebar.lionroot.ai/api/auth/install` and enable redirect-on-update. Set the webhook URL to `https://releasebar.lionroot.ai/api/github/webhook`, use the same webhook secret in GitHub and Cloudflare, and subscribe to Issues, Pull requests, Push, Releases, and Repository events. Do not point the App at `https://release.bar`.
 
 Signed webhook payloads up to 2 MiB enter Cloudflare Queue before acknowledgement. Issue and pull-request bursts coalesce into authoritative count refreshes; push and release bursts coalesce into release refreshes. Privacy and archive transitions remain separate so visibility changes apply promptly.
 
@@ -99,13 +99,13 @@ wrangler secret put OPENAI_API_KEY
 
 ## Deploy
 
-The production deployment is a Cloudflare Worker with Worker Assets, not GitHub Pages. A local deployment runs:
+This fork is not steipete prod. Inherited Deploy and Monitor workflows are gated to `steipete/ReleaseBar` only; push to `main` here must not `wrangler deploy` or smoke `https://release.bar`. Do not add `CLOUDFLARE_API_TOKEN` to this repository to enable that workflow.
+
+Optional local Wrangler is documented in [Lionroot deployment](lionroot-deploy.md). A local deployment still runs:
 
 ```sh
 npm run build
 wrangler deploy
 ```
 
-Pushes to `main` run `.github/workflows/deploy.yml`. The workflow requires `CLOUDFLARE_API_TOKEN`, runs `npm run check:static`, deploys through Wrangler, compares live JavaScript and CSS asset hashes with the local build, and smokes `/`, `/steipete`, `/openclaw/openclaw`, and `/api/_discover`.
-
-`.github/workflows/monitor.yml` repeats the production route, discovery API, and asset checks every six hours without redeploying unchanged code.
+That command targets `lionroot-releasebar`, not `releasedeck-api`.

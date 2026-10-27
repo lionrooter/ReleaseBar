@@ -300,7 +300,7 @@ export async function routeRequest(
       label.startsWith("@") || label.includes("/") || !validOwnerSlug(label) ? label : `@${label}`;
     const card = await socialCardForLabel(title, request, env, context);
     if (extension === "png") return await socialPng(card, request, env);
-    return await socialImage(card);
+    return await socialImage(card, env);
   }
   if (url.pathname === "/openapi.json" || url.pathname === "/api/openapi.json") {
     return jsonResponse(openApiSpec(url.origin));

@@ -6,7 +6,7 @@ import type {
   RepoDetailPayload,
 } from "../../../src/types.js";
 import worker from "../../../worker/index.js";
-import { kvStore, testProject } from "../dashboard-test-harness.js";
+import { fixtureRequest, kvStore, testProject } from "../dashboard-test-harness.js";
 
 test("worker includes lower-ranked repositories in the overall activity summary batch", async () => {
   const generatedAt = new Date().toISOString();
@@ -103,7 +103,7 @@ test("worker includes lower-ranked repositories in the overall activity summary 
   };
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/acme/activity?range=week"),
+      fixtureRequest("/api/acme/activity?range=week"),
       { DASHBOARD_CACHE: cache, OPENAI_API_KEY: "openai-token" },
       { waitUntil: (promise) => queued.push(promise) },
     );
@@ -186,7 +186,7 @@ test("worker trims expired events from cached owner activity", async () => {
   });
 
   const response = await worker.fetch(
-    new Request("https://release.bar/api/acme/activity?range=week", {
+    fixtureRequest("/api/acme/activity?range=week", {
       headers: { "user-agent": "Googlebot" },
     }),
     { DASHBOARD_CACHE: cache },
@@ -262,7 +262,7 @@ test("worker trims expired events from cached repository activity", async () => 
   });
 
   const response = await worker.fetch(
-    new Request("https://release.bar/api/repos/acme/releasebar/activity?range=day", {
+    fixtureRequest("/api/repos/acme/releasebar/activity?range=day", {
       headers: { "user-agent": "Googlebot" },
     }),
     { DASHBOARD_CACHE: cache },
@@ -376,7 +376,7 @@ test("worker skips stale public owner activity summaries when events changed", a
   };
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/acme/activity?range=week"),
+      fixtureRequest("/api/acme/activity?range=week"),
       { DASHBOARD_CACHE: cache, GITHUB_TOKEN: "shared-token", OPENAI_API_KEY: "openai-token" },
       { waitUntil: (promise) => queued.push(promise) },
     );
@@ -476,7 +476,7 @@ test("worker refreshes cached owner activity summaries from older prompt version
   };
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/acme/activity?range=week"),
+      fixtureRequest("/api/acme/activity?range=week"),
       { DASHBOARD_CACHE: cache, GITHUB_TOKEN: "shared-token", OPENAI_API_KEY: "openai-token" },
       { waitUntil: (promise) => queued.push(promise) },
     );
@@ -544,7 +544,7 @@ test("worker does not summarize empty owner activity", async () => {
   };
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/acme/activity?range=week"),
+      fixtureRequest("/api/acme/activity?range=week"),
       { DASHBOARD_CACHE: cache, GITHUB_TOKEN: "shared-token", OPENAI_API_KEY: "openai-token" },
       { waitUntil: (promise) => queued.push(promise) },
     );
@@ -637,7 +637,7 @@ test("worker rejects incomplete structured owner activity summaries", async () =
   };
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/acme/activity?range=week"),
+      fixtureRequest("/api/acme/activity?range=week"),
       { DASHBOARD_CACHE: cache, GITHUB_TOKEN: "shared-token", OPENAI_API_KEY: "openai-token" },
       { waitUntil: (promise) => queued.push(promise) },
     );
@@ -687,7 +687,7 @@ test("worker keeps repository detail routes for repositories named activity", as
   };
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/repos/acme/activity"),
+      fixtureRequest("/api/repos/acme/activity"),
       { DASHBOARD_CACHE: cache },
       { waitUntil: () => undefined },
     );
@@ -784,7 +784,7 @@ test("worker skips stale release summaries when repository detail changed", asyn
   };
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/repos/acme/releasebar"),
+      fixtureRequest("/api/repos/acme/releasebar"),
       { DASHBOARD_CACHE: cache, GITHUB_TOKEN: "shared-token", OPENAI_API_KEY: "openai-token" },
       { waitUntil: (promise) => queued.push(promise) },
     );

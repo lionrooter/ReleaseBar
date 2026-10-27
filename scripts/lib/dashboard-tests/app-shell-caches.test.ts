@@ -6,6 +6,9 @@ import type { DashboardPayload, RepoDetailPayload } from "../../../src/types.js"
 import worker from "../../../worker/index.js";
 import {
   crawlerRequest,
+  fixtureOrigin,
+  fixtureRequest,
+  fixtureUrl,
   kvStore,
   signedJson,
   socialRenderAsset,
@@ -77,7 +80,7 @@ test("signed-in mixed-account fast paths preserve release dashboards", async () 
   const requestHeaders = { cookie: `rd_session=${authCookie}` };
 
   const apiResponse = await worker.fetch(
-    new Request("https://release.bar/api/openclaw?owners=steipete", {
+    fixtureRequest("/api/openclaw?owners=steipete", {
       headers: requestHeaders,
     }),
     env,
@@ -88,7 +91,7 @@ test("signed-in mixed-account fast paths preserve release dashboards", async () 
   assert.equal(apiPayload.projects[0]?.releaseName, "hydrated release cache");
 
   const pageResponse = await worker.fetch(
-    new Request("https://release.bar/openclaw?owners=steipete", {
+    fixtureRequest("/openclaw?owners=steipete", {
       headers: requestHeaders,
     }),
     env,
@@ -125,7 +128,7 @@ test("worker embeds cached crawler dashboard shells without discovering app inst
   };
   try {
     const response = await worker.fetch(
-      crawlerRequest("https://release.bar/owner", "Googlebot/2.1", null),
+      crawlerRequest(fixtureUrl("/owner"), "Googlebot/2.1", null),
       {
         ASSETS: {
           fetch: async (request: Request) => {
@@ -161,7 +164,7 @@ test("worker embeds cached language-filtered discover data in the app shell", as
     testProject({ owner: "acme", name: "typedbar", language: "TypeScript" }),
   ]);
   const response = await worker.fetch(
-    new Request("https://release.bar/?period=day&hotLang=TypeScript"),
+    fixtureRequest("/?period=day&hotLang=TypeScript"),
     {
       ASSETS: {
         fetch: async (request: Request) => {
@@ -207,7 +210,7 @@ test("worker preserves partial discover state in embedded app shell data", async
     progress: { scanned: 0, limit: 1, done: false },
   };
   const response = await worker.fetch(
-    new Request("https://release.bar/"),
+    fixtureRequest("/"),
     {
       ASSETS: {
         fetch: async (request: Request) => {
@@ -238,7 +241,7 @@ test("worker does not treat view language filters as discover cache selectors", 
     testProject({ owner: "acme", name: "typedbar", language: "TypeScript" }),
   ]);
   const response = await worker.fetch(
-    new Request("https://release.bar/?period=day&lang=TypeScript"),
+    fixtureRequest("/?period=day&lang=TypeScript"),
     {
       ASSETS: {
         fetch: async (request: Request) => {
@@ -283,13 +286,13 @@ test("worker embeds cached public repository detail data in the app shell", asyn
     workTrend: null,
   };
   const response = await worker.fetch(
-    new Request("https://release.bar/acme/releasebar"),
+    fixtureRequest("/acme/releasebar"),
     {
       ASSETS: {
         fetch: async (request: Request) => {
           assert.equal(new URL(request.url).pathname, "/index.html");
           return new Response(
-            '<title>ReleaseBar</title><meta property="og:title" content="ReleaseBar" /><meta property="og:url" content="https://release.bar/" /><meta property="og:image" content="https://release.bar/og/ReleaseBar.svg" /><meta name="twitter:title" content="ReleaseBar" /><meta name="twitter:image" content="https://release.bar/og/ReleaseBar.svg" /><script type="module" src="/assets/index.js"></script>',
+            `<title>ReleaseBar</title><meta property="og:title" content="ReleaseBar" /><meta property="og:url" content="${fixtureOrigin}/" /><meta property="og:image" content="${fixtureOrigin}/og/ReleaseBar.svg" /><meta name="twitter:title" content="ReleaseBar" /><meta name="twitter:image" content="${fixtureOrigin}/og/ReleaseBar.svg" /><script type="module" src="/assets/index.js"></script>`,
             { headers: { "content-type": "text/html" } },
           );
         },
@@ -312,7 +315,7 @@ test("worker embeds cached public repository detail data in the app shell", asyn
   );
   assert.match(
     html,
-    /property="og:image" content="https:\/\/release\.bar\/og\/acme%2Freleasebar\.png"/,
+    /property="og:image" content="https:\/\/releasebar\.lionroot\.ai\/og\/acme%2Freleasebar\.png"/,
   );
 });
 
@@ -358,7 +361,7 @@ test("worker social cards include owner avatars and repository release metrics",
 
   try {
     const repoResponse = await worker.fetch(
-      new Request("https://release.bar/og/acme%2Freleasebar.svg"),
+      fixtureRequest("/og/acme%2Freleasebar.svg"),
       env,
       { waitUntil: () => undefined },
     );
@@ -370,7 +373,7 @@ test("worker social cards include owner avatars and repository release metrics",
     assert.doesNotMatch(repoSvg, /https:\/\/github\.com\/acme\.png\?size=240/);
 
     const ownerResponse = await worker.fetch(
-      new Request("https://release.bar/og/openclaw.svg"),
+      fixtureRequest("/og/openclaw.svg"),
       env,
       { waitUntil: () => undefined },
     );
@@ -381,7 +384,7 @@ test("worker social cards include owner avatars and repository release metrics",
 
     const pngAssetPaths: string[] = [];
     const pngResponse = await worker.fetch(
-      new Request("https://release.bar/og/acme%2Freleasebar.png"),
+      fixtureRequest("/og/acme%2Freleasebar.png"),
       {
         ...env,
         ASSETS: {
@@ -458,7 +461,7 @@ test("worker social cards include owner avatars and repository release metrics",
   };
   try {
     const coldResponse = await worker.fetch(
-      new Request("https://release.bar/og/cold%2Frepo.svg"),
+      fixtureRequest("/og/cold%2Frepo.svg"),
       { DASHBOARD_CACHE: coldStore, GITHUB_TOKEN: "shared-token" },
       { waitUntil: () => undefined },
     );
@@ -498,7 +501,7 @@ test("worker social cards include owner avatars and repository release metrics",
   };
   try {
     const staleResponse = await worker.fetch(
-      new Request("https://release.bar/og/stale%2Frepo.svg"),
+      fixtureRequest("/og/stale%2Frepo.svg"),
       {
         DASHBOARD_CACHE: kvStore({
           "repo-detail:v4:stale/repo": JSON.stringify(stalePayload),
@@ -595,7 +598,7 @@ test("worker serves cached GitHub discovery dashboards from repository search", 
   };
   try {
     const first = await worker.fetch(
-      new Request("https://release.bar/api/_discover?period=week&lang=TypeScript"),
+      fixtureRequest("/api/_discover?period=week&lang=TypeScript"),
       env,
       context,
     );
@@ -616,7 +619,7 @@ test("worker serves cached GitHub discovery dashboards from repository search", 
     await Promise.all(waitUntil.splice(0));
 
     const second = await worker.fetch(
-      new Request("https://release.bar/api/_discover?period=week&lang=TypeScript"),
+      fixtureRequest("/api/_discover?period=week&lang=TypeScript"),
       env,
       context,
     );
@@ -633,7 +636,7 @@ test("worker serves cached GitHub discovery dashboards from repository search", 
     await Promise.all(waitUntil.splice(0));
 
     const third = await worker.fetch(
-      new Request("https://release.bar/api/_discover?period=week&lang=TypeScript"),
+      fixtureRequest("/api/_discover?period=week&lang=TypeScript"),
       env,
       context,
     );
@@ -699,7 +702,7 @@ test("worker does not rehydrate completed GitHub discovery cache", async () => {
   };
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/_discover?period=week"),
+      fixtureRequest("/api/_discover?period=week"),
       env,
       { waitUntil: () => undefined },
     );
@@ -750,7 +753,7 @@ test("worker serves stale discovery caches to crawlers without searching GitHub"
   };
   try {
     const response = await worker.fetch(
-      crawlerRequest("https://release.bar/api/_discover?period=week", "SemrushBot/7~bl", null),
+      crawlerRequest(fixtureUrl("/api/_discover?period=week"), "SemrushBot/7~bl", null),
       env,
       { waitUntil: (promise) => waits.push(promise) },
     );
@@ -764,4 +767,716 @@ test("worker serves stale discovery caches to crawlers without searching GitHub"
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test("worker rewrites og:description without a self-closing slash to the requested page", async () => {
+  const response = await worker.fetch(
+    fixtureRequest("/-/openclaw/react.dev"),
+    {
+      ASSETS: {
+        fetch: async (request: Request) => {
+          assert.equal(new URL(request.url).pathname, "/index.html");
+          return new Response(
+            `<title>ReleaseBar</title><meta property="og:description" content="ReleaseBar homepage blurb"><meta property="og:url" content="${fixtureOrigin}/" /><link rel="canonical" href="${fixtureOrigin}/" />`,
+            { headers: { "content-type": "text/html" } },
+          );
+        },
+      },
+    },
+    { waitUntil: () => undefined },
+  );
+
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(
+    html,
+    /property="og:description" content="Release freshness dashboard for openclaw\/react\.dev: latest versions, stale releases, commits since release, issues, PRs, and CI\."/,
+  );
+  assert.doesNotMatch(html, /property="og:description" content="ReleaseBar homepage blurb"/);
+});
+
+test("worker rewrites og:description with content before property to the requested page", async () => {
+  const response = await worker.fetch(
+    fixtureRequest("/-/openclaw/react.dev"),
+    {
+      ASSETS: {
+        fetch: async (request: Request) => {
+          assert.equal(new URL(request.url).pathname, "/index.html");
+          return new Response(
+            `<title>ReleaseBar</title><meta content="ReleaseBar homepage blurb" property="og:description"><meta property="og:url" content="${fixtureOrigin}/" /><link rel="canonical" href="${fixtureOrigin}/" />`,
+            { headers: { "content-type": "text/html" } },
+          );
+        },
+      },
+    },
+    { waitUntil: () => undefined },
+  );
+
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(
+    html,
+    /property="og:description" content="Release freshness dashboard for openclaw\/react\.dev: latest versions, stale releases, commits since release, issues, PRs, and CI\."/,
+  );
+  assert.doesNotMatch(html, /content="ReleaseBar homepage blurb" property="og:description"/);
+});
+
+test("worker rewrites meta name=description without a self-closing slash to the requested page", async () => {
+  const response = await worker.fetch(
+    fixtureRequest("/-/openclaw/react.dev"),
+    {
+      ASSETS: {
+        fetch: async (request: Request) => {
+          assert.equal(new URL(request.url).pathname, "/index.html");
+          return new Response(
+            `<title>ReleaseBar</title><meta name="description" content="ReleaseBar homepage blurb"><meta property="og:url" content="${fixtureOrigin}/" /><link rel="canonical" href="${fixtureOrigin}/" />`,
+            { headers: { "content-type": "text/html" } },
+          );
+        },
+      },
+    },
+    { waitUntil: () => undefined },
+  );
+
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(
+    html,
+    /name="description" content="Release freshness dashboard for openclaw\/react\.dev: latest versions, stale releases, commits since release, issues, PRs, and CI\."/,
+  );
+  assert.doesNotMatch(html, /name="description" content="ReleaseBar homepage blurb"/);
+});
+
+test("worker rewrites meta name=description with content before name to the requested page", async () => {
+  const response = await worker.fetch(
+    fixtureRequest("/-/openclaw/react.dev"),
+    {
+      ASSETS: {
+        fetch: async (request: Request) => {
+          assert.equal(new URL(request.url).pathname, "/index.html");
+          return new Response(
+            `<title>ReleaseBar</title><meta content="ReleaseBar homepage blurb" name="description"><meta property="og:url" content="${fixtureOrigin}/" /><link rel="canonical" href="${fixtureOrigin}/" />`,
+            { headers: { "content-type": "text/html" } },
+          );
+        },
+      },
+    },
+    { waitUntil: () => undefined },
+  );
+
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(
+    html,
+    /name="description" content="Release freshness dashboard for openclaw\/react\.dev: latest versions, stale releases, commits since release, issues, PRs, and CI\."/,
+  );
+  assert.doesNotMatch(html, /content="ReleaseBar homepage blurb" name="description"/);
+});
+
+test("worker rewrites twitter:description without a self-closing slash to the requested page", async () => {
+  const response = await worker.fetch(
+    fixtureRequest("/-/openclaw/react.dev"),
+    {
+      ASSETS: {
+        fetch: async (request: Request) => {
+          assert.equal(new URL(request.url).pathname, "/index.html");
+          return new Response(
+            `<title>ReleaseBar</title><meta name="twitter:description" content="ReleaseBar homepage blurb"><meta property="og:url" content="${fixtureOrigin}/" /><link rel="canonical" href="${fixtureOrigin}/" />`,
+            { headers: { "content-type": "text/html" } },
+          );
+        },
+      },
+    },
+    { waitUntil: () => undefined },
+  );
+
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(
+    html,
+    /name="twitter:description" content="Release freshness dashboard for openclaw\/react\.dev: latest versions, stale releases, commits since release, issues, PRs, and CI\."/,
+  );
+  assert.doesNotMatch(html, /name="twitter:description" content="ReleaseBar homepage blurb"/);
+});
+
+test("worker rewrites twitter:description with content before name to the requested page", async () => {
+  const response = await worker.fetch(
+    fixtureRequest("/-/openclaw/react.dev"),
+    {
+      ASSETS: {
+        fetch: async (request: Request) => {
+          assert.equal(new URL(request.url).pathname, "/index.html");
+          return new Response(
+            `<title>ReleaseBar</title><meta content="ReleaseBar homepage blurb" name="twitter:description"><meta property="og:url" content="${fixtureOrigin}/" /><link rel="canonical" href="${fixtureOrigin}/" />`,
+            { headers: { "content-type": "text/html" } },
+          );
+        },
+      },
+    },
+    { waitUntil: () => undefined },
+  );
+
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(
+    html,
+    /name="twitter:description" content="Release freshness dashboard for openclaw\/react\.dev: latest versions, stale releases, commits since release, issues, PRs, and CI\."/,
+  );
+  assert.doesNotMatch(html, /content="ReleaseBar homepage blurb" name="twitter:description"/);
+});
+
+test("worker rewrites og:title without a self-closing slash to the requested page", async () => {
+  const response = await worker.fetch(
+    fixtureRequest("/-/openclaw/react.dev"),
+    {
+      ASSETS: {
+        fetch: async (request: Request) => {
+          assert.equal(new URL(request.url).pathname, "/index.html");
+          return new Response(
+            `<title>ReleaseBar</title><meta property="og:title" content="ReleaseBar Hot"><meta property="og:url" content="${fixtureOrigin}/" /><link rel="canonical" href="${fixtureOrigin}/" />`,
+            { headers: { "content-type": "text/html" } },
+          );
+        },
+      },
+    },
+    { waitUntil: () => undefined },
+  );
+
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(
+    html,
+    /property="og:title" content="ReleaseBar release freshness dashboard for openclaw\/react\.dev"/,
+  );
+  assert.doesNotMatch(html, /property="og:title" content="ReleaseBar Hot"/);
+});
+
+test("worker rewrites og:title with content before property to the requested page", async () => {
+  const response = await worker.fetch(
+    fixtureRequest("/-/openclaw/react.dev"),
+    {
+      ASSETS: {
+        fetch: async (request: Request) => {
+          assert.equal(new URL(request.url).pathname, "/index.html");
+          return new Response(
+            `<title>ReleaseBar</title><meta content="ReleaseBar" property="og:title"><meta property="og:url" content="${fixtureOrigin}/" /><link rel="canonical" href="${fixtureOrigin}/" />`,
+            { headers: { "content-type": "text/html" } },
+          );
+        },
+      },
+    },
+    { waitUntil: () => undefined },
+  );
+
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(
+    html,
+    /property="og:title" content="ReleaseBar release freshness dashboard for openclaw\/react\.dev"/,
+  );
+  assert.doesNotMatch(html, /content="ReleaseBar" property="og:title"/);
+});
+
+test("worker rewrites og:url without a self-closing slash to the requested page", async () => {
+  const response = await worker.fetch(
+    fixtureRequest("/-/openclaw/react.dev"),
+    {
+      ASSETS: {
+        fetch: async (request: Request) => {
+          assert.equal(new URL(request.url).pathname, "/index.html");
+          return new Response(
+            `<title>ReleaseBar</title><meta property="og:url" content="${fixtureOrigin}/"><link rel="canonical" href="${fixtureOrigin}/" />`,
+            { headers: { "content-type": "text/html" } },
+          );
+        },
+      },
+    },
+    { waitUntil: () => undefined },
+  );
+
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(
+    html,
+    /property="og:url" content="https:\/\/releasebar\.lionroot\.ai\/-\/openclaw\/react\.dev"/,
+  );
+  assert.doesNotMatch(html, /property="og:url" content="https:\/\/releasebar\.lionroot\.ai\/"/);
+});
+
+test("worker rewrites og:url with content before property to the requested page", async () => {
+  const response = await worker.fetch(
+    fixtureRequest("/-/openclaw/react.dev"),
+    {
+      ASSETS: {
+        fetch: async (request: Request) => {
+          assert.equal(new URL(request.url).pathname, "/index.html");
+          return new Response(
+            `<title>ReleaseBar</title><meta content="${fixtureOrigin}/" property="og:url"><link rel="canonical" href="${fixtureOrigin}/" />`,
+            { headers: { "content-type": "text/html" } },
+          );
+        },
+      },
+    },
+    { waitUntil: () => undefined },
+  );
+
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(
+    html,
+    /property="og:url" content="https:\/\/releasebar\.lionroot\.ai\/-\/openclaw\/react\.dev"/,
+  );
+  assert.doesNotMatch(html, /content="https:\/\/releasebar\.lionroot\.ai\/" property="og:url"/);
+});
+
+test("worker rewrites twitter:title without a self-closing slash to the requested page", async () => {
+  const response = await worker.fetch(
+    fixtureRequest("/-/openclaw/react.dev"),
+    {
+      ASSETS: {
+        fetch: async (request: Request) => {
+          assert.equal(new URL(request.url).pathname, "/index.html");
+          return new Response(
+            `<title>ReleaseBar</title><meta name="twitter:title" content="ReleaseBar"><meta property="og:url" content="${fixtureOrigin}/" /><link rel="canonical" href="${fixtureOrigin}/" />`,
+            { headers: { "content-type": "text/html" } },
+          );
+        },
+      },
+    },
+    { waitUntil: () => undefined },
+  );
+
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(
+    html,
+    /name="twitter:title" content="ReleaseBar release freshness dashboard for openclaw\/react\.dev"/,
+  );
+  assert.doesNotMatch(html, /name="twitter:title" content="ReleaseBar"/);
+});
+
+test("worker rewrites twitter:title with content before name to the requested page", async () => {
+  const response = await worker.fetch(
+    fixtureRequest("/-/openclaw/react.dev"),
+    {
+      ASSETS: {
+        fetch: async (request: Request) => {
+          assert.equal(new URL(request.url).pathname, "/index.html");
+          return new Response(
+            `<title>ReleaseBar</title><meta content="ReleaseBar" name="twitter:title"><meta property="og:url" content="${fixtureOrigin}/" /><link rel="canonical" href="${fixtureOrigin}/" />`,
+            { headers: { "content-type": "text/html" } },
+          );
+        },
+      },
+    },
+    { waitUntil: () => undefined },
+  );
+
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(
+    html,
+    /name="twitter:title" content="ReleaseBar release freshness dashboard for openclaw\/react\.dev"/,
+  );
+  assert.doesNotMatch(html, /content="ReleaseBar" name="twitter:title"/);
+});
+
+test("worker rewrites twitter:image without a self-closing slash to the requested page", async () => {
+  const response = await worker.fetch(
+    fixtureRequest("/-/openclaw/react.dev"),
+    {
+      ASSETS: {
+        fetch: async (request: Request) => {
+          assert.equal(new URL(request.url).pathname, "/index.html");
+          return new Response(
+            `<title>ReleaseBar</title><meta name="twitter:image" content="${fixtureOrigin}/og/ReleaseBar.svg"><meta property="og:url" content="${fixtureOrigin}/" /><link rel="canonical" href="${fixtureOrigin}/" />`,
+            { headers: { "content-type": "text/html" } },
+          );
+        },
+      },
+    },
+    { waitUntil: () => undefined },
+  );
+
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(
+    html,
+    /name="twitter:image" content="https:\/\/releasebar\.lionroot\.ai\/og\/openclaw%2Freact\.dev\.png"/,
+  );
+  assert.doesNotMatch(
+    html,
+    /name="twitter:image" content="https:\/\/releasebar\.lionroot\.ai\/og\/ReleaseBar\.svg"/,
+  );
+});
+
+test("worker rewrites twitter:image with content before name to the requested page", async () => {
+  const response = await worker.fetch(
+    fixtureRequest("/-/openclaw/react.dev"),
+    {
+      ASSETS: {
+        fetch: async (request: Request) => {
+          assert.equal(new URL(request.url).pathname, "/index.html");
+          return new Response(
+            `<title>ReleaseBar</title><meta content="${fixtureOrigin}/og/ReleaseBar.svg" name="twitter:image"><meta property="og:url" content="${fixtureOrigin}/" /><link rel="canonical" href="${fixtureOrigin}/" />`,
+            { headers: { "content-type": "text/html" } },
+          );
+        },
+      },
+    },
+    { waitUntil: () => undefined },
+  );
+
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(
+    html,
+    /name="twitter:image" content="https:\/\/releasebar\.lionroot\.ai\/og\/openclaw%2Freact\.dev\.png"/,
+  );
+  assert.doesNotMatch(
+    html,
+    /content="https:\/\/releasebar\.lionroot\.ai\/og\/ReleaseBar\.svg" name="twitter:image"/,
+  );
+});
+
+test("worker rewrites og:image without a self-closing slash to the requested page", async () => {
+  const response = await worker.fetch(
+    fixtureRequest("/-/openclaw/react.dev"),
+    {
+      ASSETS: {
+        fetch: async (request: Request) => {
+          assert.equal(new URL(request.url).pathname, "/index.html");
+          return new Response(
+            `<title>ReleaseBar</title><meta property="og:image" content="${fixtureOrigin}/og/ReleaseBar.svg"><meta property="og:url" content="${fixtureOrigin}/" /><link rel="canonical" href="${fixtureOrigin}/" />`,
+            { headers: { "content-type": "text/html" } },
+          );
+        },
+      },
+    },
+    { waitUntil: () => undefined },
+  );
+
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(
+    html,
+    /property="og:image" content="https:\/\/releasebar\.lionroot\.ai\/og\/openclaw%2Freact\.dev\.png"/,
+  );
+  assert.doesNotMatch(
+    html,
+    /property="og:image" content="https:\/\/releasebar\.lionroot\.ai\/og\/ReleaseBar\.svg"/,
+  );
+});
+
+test("worker rewrites og:image with content before property to the requested page", async () => {
+  const response = await worker.fetch(
+    fixtureRequest("/-/openclaw/react.dev"),
+    {
+      ASSETS: {
+        fetch: async (request: Request) => {
+          assert.equal(new URL(request.url).pathname, "/index.html");
+          return new Response(
+            `<title>ReleaseBar</title><meta content="${fixtureOrigin}/og/ReleaseBar.svg" property="og:image"><meta property="og:url" content="${fixtureOrigin}/" /><link rel="canonical" href="${fixtureOrigin}/" />`,
+            { headers: { "content-type": "text/html" } },
+          );
+        },
+      },
+    },
+    { waitUntil: () => undefined },
+  );
+
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(
+    html,
+    /property="og:image" content="https:\/\/releasebar\.lionroot\.ai\/og\/openclaw%2Freact\.dev\.png"/,
+  );
+  assert.doesNotMatch(
+    html,
+    /content="https:\/\/releasebar\.lionroot\.ai\/og\/ReleaseBar\.svg" property="og:image"/,
+  );
+});
+
+test("worker rewrites canonical without a self-closing slash to the requested page", async () => {
+  const response = await worker.fetch(
+    fixtureRequest("/-/openclaw/react.dev"),
+    {
+      ASSETS: {
+        fetch: async (request: Request) => {
+          assert.equal(new URL(request.url).pathname, "/index.html");
+          return new Response(
+            `<title>ReleaseBar</title><meta property="og:url" content="${fixtureOrigin}/" /><link rel="canonical" href="${fixtureOrigin}/">`,
+            { headers: { "content-type": "text/html" } },
+          );
+        },
+      },
+    },
+    { waitUntil: () => undefined },
+  );
+
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(
+    html,
+    /rel="canonical" href="https:\/\/releasebar\.lionroot\.ai\/-\/openclaw\/react\.dev"/,
+  );
+  assert.doesNotMatch(html, /rel="canonical" href="https:\/\/releasebar\.lionroot\.ai\/"/);
+});
+
+test("worker rewrites canonical with href before rel to the requested page", async () => {
+  const response = await worker.fetch(
+    fixtureRequest("/-/openclaw/react.dev"),
+    {
+      ASSETS: {
+        fetch: async (request: Request) => {
+          assert.equal(new URL(request.url).pathname, "/index.html");
+          return new Response(
+            `<title>ReleaseBar</title><meta property="og:url" content="${fixtureOrigin}/" /><link href="${fixtureOrigin}/" rel="canonical">`,
+            { headers: { "content-type": "text/html" } },
+          );
+        },
+      },
+    },
+    { waitUntil: () => undefined },
+  );
+
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(
+    html,
+    /rel="canonical" href="https:\/\/releasebar\.lionroot\.ai\/-\/openclaw\/react\.dev"/,
+  );
+  assert.doesNotMatch(html, /href="https:\/\/releasebar\.lionroot\.ai\/" rel="canonical"/);
+});
+
+test("worker rewrites canonical with extra attrs between href and rel to the requested page", async () => {
+  const response = await worker.fetch(
+    fixtureRequest("/-/openclaw/react.dev"),
+    {
+      ASSETS: {
+        fetch: async (request: Request) => {
+          assert.equal(new URL(request.url).pathname, "/index.html");
+          return new Response(
+            `<title>ReleaseBar</title><meta property="og:url" content="${fixtureOrigin}/" /><link href="${fixtureOrigin}/" type="text/html" rel="canonical">`,
+            { headers: { "content-type": "text/html" } },
+          );
+        },
+      },
+    },
+    { waitUntil: () => undefined },
+  );
+
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(
+    html,
+    /rel="canonical" href="https:\/\/releasebar\.lionroot\.ai\/-\/openclaw\/react\.dev"/,
+  );
+  assert.doesNotMatch(
+    html,
+    /href="https:\/\/releasebar\.lionroot\.ai\/" type="text\/html" rel="canonical"/,
+  );
+});
+
+test("worker rewrites canonical with leading attrs before href and rel to the requested page", async () => {
+  const response = await worker.fetch(
+    fixtureRequest("/-/openclaw/react.dev"),
+    {
+      ASSETS: {
+        fetch: async (request: Request) => {
+          assert.equal(new URL(request.url).pathname, "/index.html");
+          return new Response(
+            `<title>ReleaseBar</title><meta property="og:url" content="${fixtureOrigin}/" /><link id="canon" href="${fixtureOrigin}/" rel="canonical">`,
+            { headers: { "content-type": "text/html" } },
+          );
+        },
+      },
+    },
+    { waitUntil: () => undefined },
+  );
+
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(
+    html,
+    /rel="canonical" href="https:\/\/releasebar\.lionroot\.ai\/-\/openclaw\/react\.dev"/,
+  );
+  assert.doesNotMatch(
+    html,
+    /id="canon" href="https:\/\/releasebar\.lionroot\.ai\/" rel="canonical"/,
+  );
+});
+
+test("worker rewrites canonical with quoted attr values that contain spaces", async () => {
+  const response = await worker.fetch(
+    fixtureRequest("/-/openclaw/react.dev"),
+    {
+      ASSETS: {
+        fetch: async (request: Request) => {
+          assert.equal(new URL(request.url).pathname, "/index.html");
+          return new Response(
+            `<title>ReleaseBar</title><meta property="og:url" content="${fixtureOrigin}/" /><link rel="canonical" href="${fixtureOrigin}/" title="Canonical homepage">`,
+            { headers: { "content-type": "text/html" } },
+          );
+        },
+      },
+    },
+    { waitUntil: () => undefined },
+  );
+
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(
+    html,
+    /rel="canonical" href="https:\/\/releasebar\.lionroot\.ai\/-\/openclaw\/react\.dev"/,
+  );
+  assert.doesNotMatch(
+    html,
+    /rel="canonical" href="https:\/\/releasebar\.lionroot\.ai\/" title="Canonical homepage"/,
+  );
+});
+
+test("worker rewrites og:url with quoted attr values that contain spaces", async () => {
+  const response = await worker.fetch(
+    fixtureRequest("/-/openclaw/react.dev"),
+    {
+      ASSETS: {
+        fetch: async (request: Request) => {
+          assert.equal(new URL(request.url).pathname, "/index.html");
+          return new Response(
+            `<title>ReleaseBar</title><meta property="og:url" content="${fixtureOrigin}/" title="Open Graph URL"><link rel="canonical" href="${fixtureOrigin}/" />`,
+            { headers: { "content-type": "text/html" } },
+          );
+        },
+      },
+    },
+    { waitUntil: () => undefined },
+  );
+
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(
+    html,
+    /property="og:url" content="https:\/\/releasebar\.lionroot\.ai\/-\/openclaw\/react\.dev"/,
+  );
+  assert.doesNotMatch(
+    html,
+    /property="og:url" content="https:\/\/releasebar\.lionroot\.ai\/" title="Open Graph URL"/,
+  );
+});
+
+test("worker rewrites og:title with quoted attr values that contain spaces", async () => {
+  const response = await worker.fetch(
+    fixtureRequest("/-/openclaw/react.dev"),
+    {
+      ASSETS: {
+        fetch: async (request: Request) => {
+          assert.equal(new URL(request.url).pathname, "/index.html");
+          return new Response(
+            `<title>ReleaseBar</title><meta property="og:title" content="ReleaseBar Hot" title="Open Graph title"><meta property="og:url" content="${fixtureOrigin}/" /><link rel="canonical" href="${fixtureOrigin}/" />`,
+            { headers: { "content-type": "text/html" } },
+          );
+        },
+      },
+    },
+    { waitUntil: () => undefined },
+  );
+
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(
+    html,
+    /property="og:title" content="ReleaseBar release freshness dashboard for openclaw\/react\.dev"/,
+  );
+  assert.doesNotMatch(
+    html,
+    /property="og:title" content="ReleaseBar Hot" title="Open Graph title"/,
+  );
+});
+
+test("worker rewrites og:description with quoted attr values that contain spaces", async () => {
+  const response = await worker.fetch(
+    fixtureRequest("/-/openclaw/react.dev"),
+    {
+      ASSETS: {
+        fetch: async (request: Request) => {
+          assert.equal(new URL(request.url).pathname, "/index.html");
+          return new Response(
+            `<title>ReleaseBar</title><meta property="og:description" content="ReleaseBar homepage blurb" title="Open Graph description"><meta property="og:url" content="${fixtureOrigin}/" /><link rel="canonical" href="${fixtureOrigin}/" />`,
+            { headers: { "content-type": "text/html" } },
+          );
+        },
+      },
+    },
+    { waitUntil: () => undefined },
+  );
+
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(
+    html,
+    /property="og:description" content="Release freshness dashboard for openclaw\/react\.dev: latest versions, stale releases, commits since release, issues, PRs, and CI\."/,
+  );
+  assert.doesNotMatch(
+    html,
+    /property="og:description" content="ReleaseBar homepage blurb" title="Open Graph description"/,
+  );
+});
+
+test("worker rewrites og:image with quoted attr values that contain spaces", async () => {
+  const response = await worker.fetch(
+    fixtureRequest("/-/openclaw/react.dev"),
+    {
+      ASSETS: {
+        fetch: async (request: Request) => {
+          assert.equal(new URL(request.url).pathname, "/index.html");
+          return new Response(
+            `<title>ReleaseBar</title><meta property="og:image" content="${fixtureOrigin}/og/ReleaseBar.svg" title="Open Graph image"><meta property="og:url" content="${fixtureOrigin}/" /><link rel="canonical" href="${fixtureOrigin}/" />`,
+            { headers: { "content-type": "text/html" } },
+          );
+        },
+      },
+    },
+    { waitUntil: () => undefined },
+  );
+
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(
+    html,
+    /property="og:image" content="https:\/\/releasebar\.lionroot\.ai\/og\/openclaw%2Freact\.dev\.png"/,
+  );
+  assert.doesNotMatch(
+    html,
+    /property="og:image" content="https:\/\/releasebar\.lionroot\.ai\/og\/ReleaseBar\.svg" title="Open Graph image"/,
+  );
+});
+
+test("worker rewrites twitter:image with quoted attr values that contain spaces", async () => {
+  const response = await worker.fetch(
+    fixtureRequest("/-/openclaw/react.dev"),
+    {
+      ASSETS: {
+        fetch: async (request: Request) => {
+          assert.equal(new URL(request.url).pathname, "/index.html");
+          return new Response(
+            `<title>ReleaseBar</title><meta name="twitter:image" content="${fixtureOrigin}/og/ReleaseBar.svg" title="Twitter card image"><meta property="og:url" content="${fixtureOrigin}/" /><link rel="canonical" href="${fixtureOrigin}/" />`,
+            { headers: { "content-type": "text/html" } },
+          );
+        },
+      },
+    },
+    { waitUntil: () => undefined },
+  );
+
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(
+    html,
+    /name="twitter:image" content="https:\/\/releasebar\.lionroot\.ai\/og\/openclaw%2Freact\.dev\.png"/,
+  );
+  assert.doesNotMatch(
+    html,
+    /name="twitter:image" content="https:\/\/releasebar\.lionroot\.ai\/og\/ReleaseBar\.svg" title="Twitter card image"/,
+  );
 });

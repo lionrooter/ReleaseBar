@@ -4,6 +4,7 @@ import { buildDashboard, dashboardCacheKey } from "../dashboard.js";
 import type { DashboardPayload } from "../../../src/types.js";
 import worker from "../../../worker/index.js";
 import {
+  fixtureRequest,
   kvStore,
   refreshAuditEvents,
   testDashboard,
@@ -13,7 +14,7 @@ import {
 test("worker rejects POST to reserved read-only owner-like APIs", async () => {
   for (const path of ["/api/me", "/api/_hot", "/api/_discover"]) {
     const response = await worker.fetch(
-      new Request(`https://release.bar${path}`, { method: "POST" }),
+      fixtureRequest(path, { method: "POST" }),
       {},
       { waitUntil: () => undefined },
     );
@@ -55,7 +56,7 @@ test("worker marks GitHub discovery hydration complete when release scan is rate
   const env = { DASHBOARD_CACHE: kvStore() };
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/_discover?period=week"),
+      fixtureRequest("/api/_discover?period=week"),
       env,
       {
         waitUntil: (promise: Promise<unknown>) => {
@@ -66,7 +67,7 @@ test("worker marks GitHub discovery hydration complete when release scan is rate
     assert.equal(response.status, 200);
     await Promise.all(waitUntil.splice(0));
     const cached = await worker.fetch(
-      new Request("https://release.bar/api/_discover?period=week"),
+      fixtureRequest("/api/_discover?period=week"),
       env,
       { waitUntil: () => undefined },
     );
@@ -97,7 +98,7 @@ test("worker pauses shared quota after discovery secondary rate limits", async (
     );
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/_discover?period=week"),
+      fixtureRequest("/api/_discover?period=week"),
       { DASHBOARD_CACHE: cache, GITHUB_TOKEN: "shared-token" },
       { waitUntil: () => undefined },
     );
@@ -134,7 +135,7 @@ test("worker falls back to stale discovery cache when GitHub search is rate limi
     Response.json({ message: "API rate limit exceeded" }, { status: 403 });
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/_discover?period=week"),
+      fixtureRequest("/api/_discover?period=week"),
       env,
       { waitUntil: () => undefined },
     );
@@ -146,7 +147,7 @@ test("worker falls back to stale discovery cache when GitHub search is rate limi
     assert.doesNotMatch(body.cache?.message ?? "", /install the app/i);
 
     const coldResponse = await worker.fetch(
-      new Request("https://release.bar/api/_discover?period=month"),
+      fixtureRequest("/api/_discover?period=month"),
       { DASHBOARD_CACHE: kvStore() },
       { waitUntil: () => undefined },
     );
@@ -184,7 +185,7 @@ test("worker returns dashboard-shaped rate-limit errors without raw GitHub JSON"
   const context = { waitUntil: (promise: Promise<unknown>) => waits.push(promise) };
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/vincentkoc"),
+      fixtureRequest("/api/vincentkoc"),
       env,
       context,
     );
@@ -197,7 +198,7 @@ test("worker returns dashboard-shaped rate-limit errors without raw GitHub JSON"
     assert.doesNotMatch(body.cache?.message ?? "", /58493|documentation_url|request ID/i);
 
     const cached = await worker.fetch(
-      new Request("https://release.bar/api/vincentkoc"),
+      fixtureRequest("/api/vincentkoc"),
       env,
       context,
     );
@@ -276,7 +277,7 @@ test("worker preserves cached quota metadata on fresh responses", async () => {
   }
 
   const response = await worker.fetch(
-    new Request("https://release.bar/api/owner"),
+    fixtureRequest("/api/owner"),
     { DASHBOARD_CACHE: kvStore({ [key]: JSON.stringify(dashboard) }) },
     { waitUntil: () => undefined },
   );
@@ -301,7 +302,7 @@ test("worker streams cached dashboard snapshots over owner events", async () => 
   }
 
   const response = await worker.fetch(
-    new Request("https://release.bar/api/owner/events"),
+    fixtureRequest("/api/owner/events"),
     { DASHBOARD_CACHE: kvStore({ [key]: JSON.stringify(dashboard) }) },
     { waitUntil: () => undefined },
   );
@@ -323,7 +324,7 @@ test("worker records dashboard stream sync audits", async () => {
   const cache = kvStore({ [key]: JSON.stringify(dashboard) });
 
   const response = await worker.fetch(
-    new Request("https://release.bar/api/owner/events"),
+    fixtureRequest("/api/owner/events"),
     { DASHBOARD_CACHE: cache },
     { waitUntil: () => undefined },
   );
@@ -351,7 +352,7 @@ test("worker keeps owner events working for the repos owner slug", async () => {
   }
 
   const response = await worker.fetch(
-    new Request("https://release.bar/api/repos/events"),
+    fixtureRequest("/api/repos/events"),
     { DASHBOARD_CACHE: kvStore({ [key]: JSON.stringify(dashboard) }) },
     { waitUntil: () => undefined },
   );
@@ -385,7 +386,7 @@ test("worker returns rebuilding while another isolate owns the dashboard build l
 
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/openclaw"),
+      fixtureRequest("/api/openclaw"),
       {
         DASHBOARD_CACHE: kvStore(),
         DASHBOARD_LOCKS: busyLocks,
@@ -457,11 +458,11 @@ test("worker uses an in-isolate build lease when Durable Objects fail open", asy
   };
 
   try {
-    const first = worker.fetch(new Request("https://release.bar/api/local"), env, {
+    const first = worker.fetch(fixtureRequest("/api/local"), env, {
       waitUntil: () => undefined,
     });
     await graphqlStarted;
-    const second = await worker.fetch(new Request("https://release.bar/api/local"), env, {
+    const second = await worker.fetch(fixtureRequest("/api/local"), env, {
       waitUntil: () => undefined,
     });
     assert.equal(second.status, 202);
@@ -501,7 +502,7 @@ test("worker does not display dashboard data past the stale display window", asy
 
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/old"),
+      fixtureRequest("/api/old"),
       {
         DASHBOARD_CACHE: kvStore({ [key]: JSON.stringify(dashboard) }),
         DASHBOARD_LOCKS: busyLocks,
@@ -554,7 +555,7 @@ test("worker serves partial cached sources while combined dashboard rebuilds", a
 
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/alpha?owners=beta"),
+      fixtureRequest("/api/alpha?owners=beta"),
       {
         DASHBOARD_CACHE: kvStore({
           [alphaKey]: JSON.stringify(testDashboard("alpha", [alphaSource])),

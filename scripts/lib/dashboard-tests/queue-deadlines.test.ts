@@ -6,6 +6,8 @@ import type { DashboardPayload, RefreshJob, RefreshTarget } from "../../../src/t
 import worker from "../../../worker/index.js";
 import {
   crawlerRequest,
+  fixtureRequest,
+  fixtureUrl,
   kvStore,
   refreshAuditEvents,
   signedJson,
@@ -163,7 +165,7 @@ test("worker terminalizes exhausted refresh retries before dead-lettering", asyn
   };
   try {
     const staleResponse = await worker.fetch(
-      new Request("https://release.bar/api/openclaw"),
+      fixtureRequest("/api/openclaw"),
       {
         DASHBOARD_CACHE: cache,
         DASHBOARD_LOCKS: busyLocks,
@@ -181,7 +183,7 @@ test("worker terminalizes exhausted refresh retries before dead-lettering", asyn
 
     await cache.delete(key);
     const coldResponse = await worker.fetch(
-      new Request("https://release.bar/api/openclaw"),
+      fixtureRequest("/api/openclaw"),
       {
         DASHBOARD_CACHE: cache,
         DASHBOARD_LOCKS: busyLocks,
@@ -209,7 +211,7 @@ test("worker terminalizes exhausted refresh retries before dead-lettering", asyn
       JSON.stringify(testDashboard("openclaw", [testProject({ owner: "openclaw", name: "repo" })])),
     );
     const transientFailureResponse = await worker.fetch(
-      new Request("https://release.bar/api/openclaw"),
+      fixtureRequest("/api/openclaw"),
       {
         DASHBOARD_CACHE: cache,
         DASHBOARD_LOCKS: busyLocks,
@@ -558,7 +560,7 @@ test("worker skips request-triggered progressive rebuilds while shared quota is 
   };
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/owner"),
+      fixtureRequest("/api/owner"),
       { DASHBOARD_CACHE: cache, GITHUB_TOKEN: "shared-token" },
       { waitUntil: (promise) => waits.push(promise) },
     );
@@ -641,7 +643,7 @@ test("worker serves cached dashboards to crawlers without scheduling refreshes",
   };
   try {
     const response = await worker.fetch(
-      crawlerRequest("https://release.bar/api/owner", "AhrefsBot/7.0", null),
+      crawlerRequest(fixtureUrl("/api/owner"), "AhrefsBot/7.0", null),
       {
         DASHBOARD_CACHE: cache,
         GITHUB_APP_ID: "123",
@@ -700,7 +702,7 @@ test("worker serves cache-only cold dashboard status to crawlers", async () => {
   try {
     const waits: Promise<unknown>[] = [];
     const response = await worker.fetch(
-      crawlerRequest("https://release.bar/api/coldbot", "Googlebot/2.1", null),
+      crawlerRequest(fixtureUrl("/api/coldbot"), "Googlebot/2.1", null),
       { DASHBOARD_CACHE: cache, GITHUB_APP_ID: "123", GITHUB_APP_PRIVATE_KEY: "invalid" },
       {
         waitUntil: (promise) => waits.push(promise),
@@ -740,7 +742,7 @@ test("worker does not pause shared quota for ordinary forbidden responses", asyn
     );
   try {
     await worker.fetch(
-      new Request("https://release.bar/api/owner"),
+      fixtureRequest("/api/owner"),
       { DASHBOARD_CACHE: cache, GITHUB_TOKEN: "shared-token" },
       { waitUntil: () => undefined },
     );
@@ -762,9 +764,10 @@ test("safeReturnTo accepts the current request origin, including workers.dev", a
   };
   const ctx = { waitUntil: () => undefined };
 
+  const workersDevOrigin = "https://lionroot-releasebar.workers.dev";
   const workersDevLogin = await worker.fetch(
     new Request(
-      "https://releasedeck-api.steipete.workers.dev/api/auth/login?returnTo=https%3A%2F%2Freleasedeck-api.steipete.workers.dev%2Fopenclaw",
+      `${workersDevOrigin}/api/auth/login?returnTo=${encodeURIComponent(`${workersDevOrigin}/openclaw`)}`,
     ),
     env,
     ctx,
@@ -772,13 +775,11 @@ test("safeReturnTo accepts the current request origin, including workers.dev", a
   assert.equal(workersDevLogin.status, 302);
   assert.match(
     workersDevLogin.headers.get("location") ?? "",
-    /redirect_uri=https%3A%2F%2Freleasedeck-api.steipete.workers.dev%2Fapi%2Fauth%2Fcallback/,
+    /redirect_uri=https%3A%2F%2Flionroot-releasebar\.workers\.dev%2Fapi%2Fauth%2Fcallback/,
   );
 
   const evilOriginLogout = await worker.fetch(
-    new Request(
-      "https://release.bar/api/auth/logout?returnTo=https%3A%2F%2Fevil.example.com%2Fattack",
-    ),
+    fixtureRequest("/api/auth/logout?returnTo=https%3A%2F%2Fevil.example.com%2Fattack"),
     env,
     ctx,
   );
@@ -883,7 +884,7 @@ test("worker refreshes stale installation coverage before using its cached token
     const waits: Array<Promise<unknown>> = [];
     const context = { waitUntil: (promise: Promise<unknown>) => waits.push(promise) };
     const first = await worker.fetch(
-      new Request(`https://release.bar/api/${accountLogin}`, { headers }),
+      fixtureRequest(`/api/${accountLogin}`, { headers }),
       env,
       context,
     );
@@ -894,7 +895,7 @@ test("worker refreshes stale installation coverage before using its cached token
     assert.equal(userInstallationsCalls, 1);
 
     const second = await worker.fetch(
-      new Request(`https://release.bar/api/${accountLogin}`, { headers }),
+      fixtureRequest(`/api/${accountLogin}`, { headers }),
       env,
       context,
     );

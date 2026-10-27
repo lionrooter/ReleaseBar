@@ -4,7 +4,7 @@ import test from "node:test";
 import { dashboardCacheKey } from "../dashboard.js";
 import type { RefreshJob, RefreshTarget, SchedulerAdminPayload } from "../../../src/types.js";
 import worker from "../../../worker/index.js";
-import { kvStore, signedJson, testDashboard } from "../dashboard-test-harness.js";
+import { fixtureRequest, kvStore, signedJson, testDashboard } from "../dashboard-test-harness.js";
 
 test("worker queue skips jobs from obsolete dashboard schemas", async () => {
   const key = "dashboard:v5:owner=legacy";
@@ -93,10 +93,10 @@ test("worker admin installation sync removes stale registry entries", async () =
     [`auth:session:${sessionId}`]: JSON.stringify({
       user: {
         id: 1,
-        login: "steipete",
+        login: "lionrooter",
         name: null,
         avatarUrl: "https://avatars.githubusercontent.com/u/1",
-        url: "https://github.com/steipete",
+        url: "https://github.com/lionrooter",
       },
       accessToken: "user-token",
       iat: exp - 600,
@@ -144,7 +144,7 @@ test("worker admin installation sync removes stale registry entries", async () =
   };
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/admin/installations/sync", {
+      fixtureRequest("/api/admin/installations/sync", {
         method: "POST",
         headers: { cookie: `rd_session=${authCookie}` },
       }),
@@ -175,10 +175,10 @@ test("worker admin installation sync keeps registry when GitHub listing fails", 
     [`auth:session:${sessionId}`]: JSON.stringify({
       user: {
         id: 1,
-        login: "steipete",
+        login: "lionrooter",
         name: null,
         avatarUrl: "https://avatars.githubusercontent.com/u/1",
-        url: "https://github.com/steipete",
+        url: "https://github.com/lionrooter",
       },
       accessToken: "user-token",
       iat: exp - 600,
@@ -211,7 +211,7 @@ test("worker admin installation sync keeps registry when GitHub listing fails", 
   };
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/admin/installations/sync", {
+      fixtureRequest("/api/admin/installations/sync", {
         method: "POST",
         headers: { cookie: `rd_session=${authCookie}` },
       }),
@@ -238,10 +238,10 @@ test("worker admin installation sync keeps selected repos when repository listin
     [`auth:session:${sessionId}`]: JSON.stringify({
       user: {
         id: 1,
-        login: "steipete",
+        login: "lionrooter",
         name: null,
         avatarUrl: "https://avatars.githubusercontent.com/u/1",
-        url: "https://github.com/steipete",
+        url: "https://github.com/lionrooter",
       },
       accessToken: "user-token",
       iat: exp - 600,
@@ -296,7 +296,7 @@ test("worker admin installation sync keeps selected repos when repository listin
   };
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/admin/installations/sync", {
+      fixtureRequest("/api/admin/installations/sync", {
         method: "POST",
         headers: { cookie: `rd_session=${authCookie}` },
       }),
@@ -334,10 +334,10 @@ test("worker admin scheduler counts missing caches as due even before nextDueAt"
     [`auth:session:${sessionId}`]: JSON.stringify({
       user: {
         id: 1,
-        login: "steipete",
+        login: "lionrooter",
         name: null,
         avatarUrl: "https://avatars.githubusercontent.com/u/1",
-        url: "https://github.com/steipete",
+        url: "https://github.com/lionrooter",
       },
       accessToken: "user-token",
       iat: exp - 600,
@@ -347,7 +347,7 @@ test("worker admin scheduler counts missing caches as due even before nextDueAt"
   });
 
   const response = await worker.fetch(
-    new Request("https://release.bar/api/admin/scheduler", {
+    fixtureRequest("/api/admin/scheduler", {
       headers: { cookie: `rd_session=${authCookie}` },
     }),
     {
@@ -386,10 +386,10 @@ test("worker admin scheduler respects transient failure retry delay", async () =
     [`auth:session:${sessionId}`]: JSON.stringify({
       user: {
         id: 1,
-        login: "steipete",
+        login: "lionrooter",
         name: null,
         avatarUrl: "https://avatars.githubusercontent.com/u/1",
-        url: "https://github.com/steipete",
+        url: "https://github.com/lionrooter",
       },
       accessToken: "user-token",
       iat: exp - 600,
@@ -399,7 +399,7 @@ test("worker admin scheduler respects transient failure retry delay", async () =
   });
 
   const response = await worker.fetch(
-    new Request("https://release.bar/api/admin/scheduler", {
+    fixtureRequest("/api/admin/scheduler", {
       headers: { cookie: `rd_session=${authCookie}` },
     }),
     {
@@ -437,10 +437,10 @@ test("worker scheduler skips shared cold targets while GraphQL is backed off", a
     [`auth:session:${sessionId}`]: JSON.stringify({
       user: {
         id: 1,
-        login: "steipete",
+        login: "lionrooter",
         name: null,
         avatarUrl: "https://avatars.githubusercontent.com/u/1",
-        url: "https://github.com/steipete",
+        url: "https://github.com/lionrooter",
       },
       accessToken: "user-token",
       iat: exp - 600,
@@ -468,7 +468,7 @@ test("worker scheduler skips shared cold targets while GraphQL is backed off", a
   };
 
   const response = await worker.fetch(
-    new Request("https://release.bar/api/admin/scheduler/run", {
+    fixtureRequest("/api/admin/scheduler/run", {
       method: "POST",
       headers: { cookie: `rd_session=${authCookie}` },
     }),
@@ -506,10 +506,10 @@ test("worker scheduler keeps repo-only targets runnable during RepoDetails backo
     [`auth:session:${sessionId}`]: JSON.stringify({
       user: {
         id: 1,
-        login: "steipete",
+        login: "lionrooter",
         name: null,
         avatarUrl: "https://avatars.githubusercontent.com/u/1",
-        url: "https://github.com/steipete",
+        url: "https://github.com/lionrooter",
       },
       accessToken: "user-token",
       iat: exp - 600,
@@ -527,7 +527,7 @@ test("worker scheduler keeps repo-only targets runnable during RepoDetails backo
   const sentJobs: RefreshJob[] = [];
 
   const response = await worker.fetch(
-    new Request("https://release.bar/api/admin/scheduler/run", {
+    fixtureRequest("/api/admin/scheduler/run", {
       method: "POST",
       headers: { cookie: `rd_session=${authCookie}` },
     }),
@@ -583,10 +583,10 @@ test("worker scheduler keeps dormant shared targets on weekly cadence after succ
     [`auth:session:${sessionId}`]: JSON.stringify({
       user: {
         id: 1,
-        login: "steipete",
+        login: "lionrooter",
         name: null,
         avatarUrl: "https://avatars.githubusercontent.com/u/1",
-        url: "https://github.com/steipete",
+        url: "https://github.com/lionrooter",
       },
       accessToken: "user-token",
       iat: exp - 600,
@@ -598,7 +598,7 @@ test("worker scheduler keeps dormant shared targets on weekly cadence after succ
   const sentJobs: RefreshJob[] = [];
 
   const response = await worker.fetch(
-    new Request("https://release.bar/api/admin/scheduler/run", {
+    fixtureRequest("/api/admin/scheduler/run", {
       method: "POST",
       headers: { cookie: `rd_session=${authCookie}` },
     }),
@@ -646,10 +646,10 @@ test("worker scheduler still rebuilds missing dormant shared caches", async () =
     [`auth:session:${sessionId}`]: JSON.stringify({
       user: {
         id: 1,
-        login: "steipete",
+        login: "lionrooter",
         name: null,
         avatarUrl: "https://avatars.githubusercontent.com/u/1",
-        url: "https://github.com/steipete",
+        url: "https://github.com/lionrooter",
       },
       accessToken: "user-token",
       iat: exp - 600,
@@ -660,7 +660,7 @@ test("worker scheduler still rebuilds missing dormant shared caches", async () =
   const sentJobs: RefreshJob[] = [];
 
   const response = await worker.fetch(
-    new Request("https://release.bar/api/admin/scheduler/run", {
+    fixtureRequest("/api/admin/scheduler/run", {
       method: "POST",
       headers: { cookie: `rd_session=${authCookie}` },
     }),

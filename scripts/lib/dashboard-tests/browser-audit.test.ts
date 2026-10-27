@@ -3,9 +3,12 @@ import test from "node:test";
 import { isGitHubRateLimit } from "../../../src/rate-limit.js";
 import worker from "../../../worker/index.js";
 import {
+  fixtureOrigin,
+  fixtureRequest,
   githubAccessRouteRecords,
   kvStore,
   refreshAuditEvents,
+  webhookSignature,
 } from "../dashboard-test-harness.js";
 
 test("browser rate-limit detection covers HTTP and cached GitHub quota failures", () => {
@@ -20,11 +23,276 @@ test("browser rate-limit detection covers HTTP and cached GitHub quota failures"
   assert.equal(isGitHubRateLimit(200, "shared quota · 4,812 left"), false);
 });
 
+test("worker rejects client timing beacons from a mismatched Origin or Host", async () => {
+  const cache = kvStore();
+  const waits: Array<Promise<unknown>> = [];
+  const ctx = { waitUntil: (promise: Promise<unknown>) => waits.push(promise) };
+  const env = { DASHBOARD_CACHE: cache };
+  const body = JSON.stringify({
+    source: "fetch",
+    cacheState: "ok",
+    totalMs: 10,
+  });
+
+  const mismatchedOrigin = await worker.fetch(
+    fixtureRequest("/api/_client-timing", {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: "https://evil.example" },
+      body,
+    }),
+    env,
+    ctx,
+  );
+  assert.equal(mismatchedOrigin.status, 403);
+
+  const mismatchedHost = await worker.fetch(
+    fixtureRequest("/api/_client-timing", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        host: "evil.example",
+      },
+      body,
+    }),
+    env,
+    ctx,
+  );
+  assert.equal(mismatchedHost.status, 403);
+
+  const matchingHost = await worker.fetch(
+    fixtureRequest("/api/_client-timing", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        origin: fixtureOrigin,
+        host: new URL(fixtureOrigin).host,
+      },
+      body,
+    }),
+    env,
+    ctx,
+  );
+  assert.equal(matchingHost.status, 202);
+  await Promise.all(waits);
+  assert.equal((await refreshAuditEvents(cache)).length, 1);
+});
+
+test("worker rejects owner refresh POSTs from a mismatched Origin or Host", async () => {
+  const originalFetch = globalThis.fetch;
+  let githubCalls = 0;
+  globalThis.fetch = async () => {
+    githubCalls += 1;
+    throw new Error("github should not be called");
+  };
+  try {
+    const env = { DASHBOARD_CACHE: kvStore() };
+    const ctx = { waitUntil: () => undefined };
+
+    const mismatchedOrigin = await worker.fetch(
+      fixtureRequest("/api/owner", {
+        method: "POST",
+        headers: { origin: "https://evil.example" },
+      }),
+      env,
+      ctx,
+    );
+    assert.equal(mismatchedOrigin.status, 403);
+    assert.equal(githubCalls, 0);
+
+    const mismatchedHost = await worker.fetch(
+      fixtureRequest("/api/owner", {
+        method: "POST",
+        headers: { host: "evil.example" },
+      }),
+      env,
+      ctx,
+    );
+    assert.equal(mismatchedHost.status, 403);
+    assert.equal(githubCalls, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("worker rejects admin scheduler POSTs from a mismatched Origin or Host", async () => {
+  const originalFetch = globalThis.fetch;
+  let githubCalls = 0;
+  globalThis.fetch = async () => {
+    githubCalls += 1;
+    throw new Error("github should not be called");
+  };
+  try {
+    const env = { DASHBOARD_CACHE: kvStore() };
+    const ctx = { waitUntil: () => undefined };
+
+    const mismatchedOrigin = await worker.fetch(
+      fixtureRequest("/api/admin/scheduler/run", {
+        method: "POST",
+        headers: { origin: "https://evil.example" },
+      }),
+      env,
+      ctx,
+    );
+    assert.equal(mismatchedOrigin.status, 403);
+    assert.equal(githubCalls, 0);
+
+    const mismatchedHost = await worker.fetch(
+      fixtureRequest("/api/admin/scheduler/run", {
+        method: "POST",
+        headers: { host: "evil.example" },
+      }),
+      env,
+      ctx,
+    );
+    assert.equal(mismatchedHost.status, 403);
+    assert.equal(githubCalls, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("worker rejects profile POSTs from a mismatched Origin or Host", async () => {
+  const env = { DASHBOARD_CACHE: kvStore() };
+  const ctx = { waitUntil: () => undefined };
+  const body = JSON.stringify({ includeRepos: ["openclaw/peekaboo"] });
+
+  const mismatchedOrigin = await worker.fetch(
+    fixtureRequest("/api/profile/steipete", {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: "https://evil.example" },
+      body,
+    }),
+    env,
+    ctx,
+  );
+  assert.equal(mismatchedOrigin.status, 403);
+  assert.deepEqual(await mismatchedOrigin.json(), { error: "forbidden" });
+
+  const mismatchedHost = await worker.fetch(
+    fixtureRequest("/api/profile/steipete", {
+      method: "POST",
+      headers: { "content-type": "application/json", host: "evil.example" },
+      body,
+    }),
+    env,
+    ctx,
+  );
+  assert.equal(mismatchedHost.status, 403);
+  assert.deepEqual(await mismatchedHost.json(), { error: "forbidden" });
+});
+
+test("worker rejects audience backfill POSTs from a mismatched Origin or Host", async () => {
+  const originalFetch = globalThis.fetch;
+  let githubCalls = 0;
+  globalThis.fetch = async () => {
+    githubCalls += 1;
+    throw new Error("github should not be called");
+  };
+  try {
+    const env = { DASHBOARD_CACHE: kvStore() };
+    const ctx = { waitUntil: () => undefined };
+
+    const mismatchedOrigin = await worker.fetch(
+      fixtureRequest("/api/repos/acme/releasebar/audience/backfill", {
+        method: "POST",
+        headers: { origin: "https://evil.example" },
+      }),
+      env,
+      ctx,
+    );
+    assert.equal(mismatchedOrigin.status, 403);
+    assert.deepEqual(await mismatchedOrigin.json(), { error: "forbidden" });
+    assert.equal(githubCalls, 0);
+
+    const mismatchedHost = await worker.fetch(
+      fixtureRequest("/api/repos/acme/releasebar/audience/backfill", {
+        method: "POST",
+        headers: { host: "evil.example" },
+      }),
+      env,
+      ctx,
+    );
+    assert.equal(mismatchedHost.status, 403);
+    assert.deepEqual(await mismatchedHost.json(), { error: "forbidden" });
+    assert.equal(githubCalls, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("worker authenticates GitHub webhooks by HMAC, not Origin or Host", async () => {
+  const env = { GITHUB_WEBHOOK_SECRET: "webhook-secret" };
+  const ctx = { waitUntil: () => undefined };
+  const pingBody = JSON.stringify({ zen: "hmac-only" });
+  const pingHeaders = {
+    "content-type": "application/json",
+    "x-github-event": "ping",
+    "x-github-delivery": "delivery-ping",
+  };
+
+  const mismatchedOriginUnsigned = await worker.fetch(
+    fixtureRequest("/api/github/webhook", {
+      method: "POST",
+      headers: { ...pingHeaders, origin: "https://evil.example" },
+      body: pingBody,
+    }),
+    env,
+    ctx,
+  );
+  assert.equal(mismatchedOriginUnsigned.status, 401);
+  assert.deepEqual(await mismatchedOriginUnsigned.json(), { error: "invalid signature" });
+
+  const mismatchedHostUnsigned = await worker.fetch(
+    fixtureRequest("/api/github/webhook", {
+      method: "POST",
+      headers: { ...pingHeaders, host: "evil.example" },
+      body: pingBody,
+    }),
+    env,
+    ctx,
+  );
+  assert.equal(mismatchedHostUnsigned.status, 401);
+  assert.deepEqual(await mismatchedHostUnsigned.json(), { error: "invalid signature" });
+
+  const signature = await webhookSignature("webhook-secret", pingBody);
+  const mismatchedOriginSigned = await worker.fetch(
+    fixtureRequest("/api/github/webhook", {
+      method: "POST",
+      headers: {
+        ...pingHeaders,
+        origin: "https://evil.example",
+        "x-hub-signature-256": signature,
+      },
+      body: pingBody,
+    }),
+    env,
+    ctx,
+  );
+  assert.equal(mismatchedOriginSigned.status, 200);
+  assert.deepEqual(await mismatchedOriginSigned.json(), { ok: true });
+
+  const mismatchedHostSigned = await worker.fetch(
+    fixtureRequest("/api/github/webhook", {
+      method: "POST",
+      headers: {
+        ...pingHeaders,
+        host: "evil.example",
+        "x-hub-signature-256": signature,
+      },
+      body: pingBody,
+    }),
+    env,
+    ctx,
+  );
+  assert.equal(mismatchedHostSigned.status, 200);
+  assert.deepEqual(await mismatchedHostSigned.json(), { ok: true });
+});
+
 test("worker records client dashboard timing beacons in audit log", async () => {
   const cache = kvStore();
   const waits: Array<Promise<unknown>> = [];
   const response = await worker.fetch(
-    new Request("https://release.bar/api/_client-timing", {
+    fixtureRequest("/api/_client-timing", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
@@ -130,7 +398,7 @@ test("worker stores GitHub access counters and cached owner identity", async () 
     let foregroundTimeout: ReturnType<typeof setTimeout> | undefined;
     const response = await Promise.race([
       worker.fetch(
-        new Request("https://release.bar/api/owner"),
+        fixtureRequest("/api/owner"),
         { DASHBOARD_CACHE: cache, GITHUB_TOKEN: "token" },
         { waitUntil: (promise) => waits.push(promise) },
       ),

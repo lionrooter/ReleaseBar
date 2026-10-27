@@ -45,6 +45,7 @@
     type SortKey,
   } from "./dashboard-view.js";
   import {
+    canonicalDomain,
     dashboardRoute,
     ownerActivityFromPath,
     repoFromPath,
@@ -177,7 +178,7 @@
   $: repoSummaryRanges = repoDetail?.project.releaseDate
     ? [...activityRanges, { value: "release" as RepoActivityRange, label: "since release" }]
     : activityRanges;
-  $: isAdminUser = auth?.user?.login.toLowerCase() === "steipete";
+  $: isAdminUser = auth?.user?.login.toLowerCase() === "lionrooter";
   $: label = adminRoute
     ? "ReleaseBar Admin"
     : activityPageRoute
@@ -306,7 +307,7 @@
     ),
   );
   $: document.body.classList.toggle("dev-mode", devMode);
-  $: document.title = `${label} · release.bar`;
+  $: document.title = `${label} · ${canonicalDomain}`;
   $: activeDiscoverPeriod = initialRoute.discoverPeriod ?? "week";
   $: activeDiscoverLanguage = initialRoute.discoverLanguage;
   $: syncViewState(query, language, filter, sortKey, sortDirection, devMode);
@@ -944,9 +945,9 @@
 
 <footer class="site-footer">
   <span>A project by</span>
-  <a class="external-link" href="https://steipete.me" target="_blank" rel="noreferrer">Peter Steinberger</a>
+  <a class="external-link" href="https://github.com/lionrooter" target="_blank" rel="noreferrer">Lionroot</a>
   <span class="footer-separator" aria-hidden="true">.</span>
-  <a class="external-link" href="https://github.com/steipete/ReleaseBar/blob/main/LICENSE" target="_blank" rel="noreferrer">MIT Licensed</a>
+  <a class="external-link" href="https://github.com/lionrooter/ReleaseBar/blob/main/LICENSE" target="_blank" rel="noreferrer">MIT Licensed</a>
 </footer>
 
 <CommandPalette

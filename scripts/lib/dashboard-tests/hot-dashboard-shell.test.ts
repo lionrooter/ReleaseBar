@@ -4,7 +4,13 @@ import { dashboardCacheKey } from "../dashboard.js";
 import { attentionReasons, needsAttention, releaseDebtText } from "../../../src/dashboard-view.js";
 import type { DashboardPayload } from "../../../src/types.js";
 import worker from "../../../worker/index.js";
-import { kvStore, testDashboard, testProject } from "../dashboard-test-harness.js";
+import {
+  fixtureOrigin,
+  fixtureRequest,
+  kvStore,
+  testDashboard,
+  testProject,
+} from "../dashboard-test-harness.js";
 
 test("need attention explains release debt, stale releases, CI, and open work", () => {
   const stale = testProject({
@@ -189,7 +195,7 @@ test("worker builds root hot dashboard from cached dashboards", async () => {
     }),
   };
 
-  const response = await worker.fetch(new Request("https://release.bar/api/_hot"), env, {
+  const response = await worker.fetch(fixtureRequest("/api/_hot"), env, {
     waitUntil: () => undefined,
   });
 
@@ -226,7 +232,7 @@ test("worker builds root hot dashboard from cached dashboards", async () => {
   assert.equal(body.projects.filter((project) => project.owner === "alpha").length <= 3, true);
   assert.match(body.cache?.message ?? "", /cached dashboards/);
 
-  const cachedResponse = await worker.fetch(new Request("https://release.bar/api/_hot"), env, {
+  const cachedResponse = await worker.fetch(fixtureRequest("/api/_hot"), env, {
     waitUntil: () => undefined,
   });
   const cachedBody = (await cachedResponse.json()) as DashboardPayload;
@@ -265,7 +271,7 @@ test("worker serves stale hot dashboards while one background rebuild refreshes 
   const waits: Array<Promise<unknown>> = [];
 
   const response = await worker.fetch(
-    new Request("https://release.bar/api/_hot"),
+    fixtureRequest("/api/_hot"),
     { DASHBOARD_CACHE: cache },
     { waitUntil: (promise) => waits.push(promise) },
   );
@@ -297,7 +303,7 @@ test("worker keeps hot owner route distinct from root hot API", async () => {
   };
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/hot"),
+      fixtureRequest("/api/hot"),
       { DASHBOARD_CACHE: kvStore() },
       { waitUntil: (promise) => waits.push(promise) },
     );
@@ -313,14 +319,14 @@ test("worker keeps hot owner route distinct from root hot API", async () => {
 
 test("worker serves escaped dotted repository detail paths as app shell", async () => {
   const response = await worker.fetch(
-    new Request("https://release.bar/-/openclaw/react.dev"),
+    fixtureRequest("/-/openclaw/react.dev"),
     {
       ASSETS: {
         fetch: async (request: Request) => {
           const url = new URL(request.url);
           assert.equal(url.pathname, "/index.html");
           return new Response(
-            '<title>ReleaseBar</title><meta property="og:title" content="ReleaseBar" /><meta property="og:url" content="https://release.bar/" /><meta property="og:image" content="https://release.bar/og/ReleaseBar.svg" /><meta name="twitter:title" content="ReleaseBar" /><meta name="twitter:image" content="https://release.bar/og/ReleaseBar.svg" />',
+            `<title>ReleaseBar</title><meta property="og:title" content="ReleaseBar" /><meta property="og:url" content="${fixtureOrigin}/" /><meta property="og:image" content="${fixtureOrigin}/og/ReleaseBar.svg" /><meta name="twitter:title" content="ReleaseBar" /><meta name="twitter:image" content="${fixtureOrigin}/og/ReleaseBar.svg" /><link rel="canonical" href="${fixtureOrigin}/" />`,
             { headers: { "content-type": "text/html" } },
           );
         },
@@ -334,23 +340,357 @@ test("worker serves escaped dotted repository detail paths as app shell", async 
   assert.match(html, /ReleaseBar release freshness dashboard for openclaw\/react\.dev/);
   assert.match(
     html,
-    /property="og:image" content="https:\/\/release\.bar\/og\/openclaw%2Freact\.dev\.png"/,
+    /property="og:image" content="https:\/\/releasebar\.lionroot\.ai\/og\/openclaw%2Freact\.dev\.png"/,
   );
   assert.match(
     html,
-    /name="twitter:image" content="https:\/\/release\.bar\/og\/openclaw%2Freact\.dev\.png"/,
+    /name="twitter:image" content="https:\/\/releasebar\.lionroot\.ai\/og\/openclaw%2Freact\.dev\.png"/,
   );
+  assert.match(
+    html,
+    /rel="canonical" href="https:\/\/releasebar\.lionroot\.ai\/-\/openclaw\/react\.dev"/,
+  );
+  assert.doesNotMatch(html, /rel="canonical" href="https:\/\/releasebar\.lionroot\.ai\/"/);
 });
 
-test("worker reserves owner activity pages while escaped activity repositories remain available", async () => {
+test("worker rewrites multiline og:description to the requested page", async () => {
   const response = await worker.fetch(
-    new Request("https://release.bar/acme/activity"),
+    fixtureRequest("/-/openclaw/react.dev"),
     {
       ASSETS: {
         fetch: async (request: Request) => {
           assert.equal(new URL(request.url).pathname, "/index.html");
           return new Response(
-            '<title>ReleaseBar</title><meta property="og:title" content="ReleaseBar" /><meta property="og:url" content="https://release.bar/" /><meta property="og:image" content="https://release.bar/og/ReleaseBar.svg" /><meta name="twitter:title" content="ReleaseBar" /><meta name="twitter:image" content="https://release.bar/og/ReleaseBar.svg" /><script type="module" src="/assets/index.js"></script>',
+            `<title>ReleaseBar</title>
+<meta
+      property="og:description"
+      content="Release freshness across open source projects: latest versions, stale releases, commits since release, issues, PRs, and CI."
+    />
+<meta property="og:url" content="${fixtureOrigin}/" />
+<link rel="canonical" href="${fixtureOrigin}/" />`,
+            { headers: { "content-type": "text/html" } },
+          );
+        },
+      },
+    },
+    { waitUntil: () => undefined },
+  );
+
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(
+    html,
+    /property="og:description" content="Release freshness dashboard for openclaw\/react\.dev: latest versions, stale releases, commits since release, issues, PRs, and CI\."/,
+  );
+  assert.doesNotMatch(
+    html,
+    /property="og:description" content="Release freshness across open source projects:/,
+  );
+});
+
+test("worker rewrites multiline meta name=description to the requested page", async () => {
+  const response = await worker.fetch(
+    fixtureRequest("/-/openclaw/react.dev"),
+    {
+      ASSETS: {
+        fetch: async (request: Request) => {
+          assert.equal(new URL(request.url).pathname, "/index.html");
+          return new Response(
+            `<title>ReleaseBar</title>
+<meta
+      name="description"
+      content="Release freshness dashboard for open source maintainers."
+    />
+<meta property="og:url" content="${fixtureOrigin}/" />
+<link rel="canonical" href="${fixtureOrigin}/" />`,
+            { headers: { "content-type": "text/html" } },
+          );
+        },
+      },
+    },
+    { waitUntil: () => undefined },
+  );
+
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(
+    html,
+    /name="description" content="Release freshness dashboard for openclaw\/react\.dev: latest versions, stale releases, commits since release, issues, PRs, and CI\."/,
+  );
+  assert.doesNotMatch(
+    html,
+    /name="description" content="Release freshness dashboard for open source maintainers\."/,
+  );
+});
+
+test("worker rewrites multiline twitter:description to the requested page", async () => {
+  const response = await worker.fetch(
+    fixtureRequest("/-/openclaw/react.dev"),
+    {
+      ASSETS: {
+        fetch: async (request: Request) => {
+          assert.equal(new URL(request.url).pathname, "/index.html");
+          return new Response(
+            `<title>ReleaseBar</title>
+<meta
+      name="twitter:description"
+      content="Release freshness across open source projects: versions, stale releases, commits, issues, PRs, and CI."
+    />
+<meta property="og:url" content="${fixtureOrigin}/" />
+<link rel="canonical" href="${fixtureOrigin}/" />`,
+            { headers: { "content-type": "text/html" } },
+          );
+        },
+      },
+    },
+    { waitUntil: () => undefined },
+  );
+
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(
+    html,
+    /name="twitter:description" content="Release freshness dashboard for openclaw\/react\.dev: latest versions, stale releases, commits since release, issues, PRs, and CI\."/,
+  );
+  assert.doesNotMatch(
+    html,
+    /name="twitter:description" content="Release freshness across open source projects:/,
+  );
+});
+
+test("worker rewrites multiline title to the requested page", async () => {
+  const response = await worker.fetch(
+    fixtureRequest("/-/openclaw/react.dev"),
+    {
+      ASSETS: {
+        fetch: async (request: Request) => {
+          assert.equal(new URL(request.url).pathname, "/index.html");
+          return new Response(
+            `<title>
+ReleaseBar Hot
+</title>
+<meta property="og:title" content="ReleaseBar" />
+<meta property="og:url" content="${fixtureOrigin}/" />
+<link rel="canonical" href="${fixtureOrigin}/" />`,
+            { headers: { "content-type": "text/html" } },
+          );
+        },
+      },
+    },
+    { waitUntil: () => undefined },
+  );
+
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(
+    html,
+    /<title>ReleaseBar release freshness dashboard for openclaw\/react\.dev · releasebar\.lionroot\.ai<\/title>/,
+  );
+  assert.doesNotMatch(html, /<title>\s*ReleaseBar Hot\s*<\/title>/);
+});
+
+test("worker rewrites multiline og:title to the requested page", async () => {
+  const response = await worker.fetch(
+    fixtureRequest("/-/openclaw/react.dev"),
+    {
+      ASSETS: {
+        fetch: async (request: Request) => {
+          assert.equal(new URL(request.url).pathname, "/index.html");
+          return new Response(
+            `<title>ReleaseBar</title>
+<meta
+      property="og:title"
+      content="ReleaseBar Hot"
+    />
+<meta property="og:url" content="${fixtureOrigin}/" />
+<link rel="canonical" href="${fixtureOrigin}/" />`,
+            { headers: { "content-type": "text/html" } },
+          );
+        },
+      },
+    },
+    { waitUntil: () => undefined },
+  );
+
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(
+    html,
+    /property="og:title" content="ReleaseBar release freshness dashboard for openclaw\/react\.dev"/,
+  );
+  assert.doesNotMatch(html, /property="og:title" content="ReleaseBar Hot"/);
+});
+
+test("worker rewrites multiline twitter:title to the requested page", async () => {
+  const response = await worker.fetch(
+    fixtureRequest("/-/openclaw/react.dev"),
+    {
+      ASSETS: {
+        fetch: async (request: Request) => {
+          assert.equal(new URL(request.url).pathname, "/index.html");
+          return new Response(
+            `<title>ReleaseBar</title>
+<meta
+      name="twitter:title"
+      content="ReleaseBar Hot"
+    />
+<meta property="og:url" content="${fixtureOrigin}/" />
+<link rel="canonical" href="${fixtureOrigin}/" />`,
+            { headers: { "content-type": "text/html" } },
+          );
+        },
+      },
+    },
+    { waitUntil: () => undefined },
+  );
+
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(
+    html,
+    /name="twitter:title" content="ReleaseBar release freshness dashboard for openclaw\/react\.dev"/,
+  );
+  assert.doesNotMatch(html, /name="twitter:title" content="ReleaseBar Hot"/);
+});
+
+test("worker rewrites multiline og:url to the requested page", async () => {
+  const response = await worker.fetch(
+    fixtureRequest("/-/openclaw/react.dev"),
+    {
+      ASSETS: {
+        fetch: async (request: Request) => {
+          assert.equal(new URL(request.url).pathname, "/index.html");
+          return new Response(
+            `<title>ReleaseBar</title>
+<meta
+      property="og:url"
+      content="${fixtureOrigin}/"
+    />
+<link rel="canonical" href="${fixtureOrigin}/" />`,
+            { headers: { "content-type": "text/html" } },
+          );
+        },
+      },
+    },
+    { waitUntil: () => undefined },
+  );
+
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(
+    html,
+    /property="og:url" content="https:\/\/releasebar\.lionroot\.ai\/-\/openclaw\/react\.dev"/,
+  );
+  assert.doesNotMatch(html, /property="og:url" content="https:\/\/releasebar\.lionroot\.ai\/"/);
+});
+
+test("worker rewrites multiline og:image to the requested page", async () => {
+  const response = await worker.fetch(
+    fixtureRequest("/-/openclaw/react.dev"),
+    {
+      ASSETS: {
+        fetch: async (request: Request) => {
+          assert.equal(new URL(request.url).pathname, "/index.html");
+          return new Response(
+            `<title>ReleaseBar</title>
+<meta
+      property="og:image"
+      content="${fixtureOrigin}/og/ReleaseBar.svg"
+    />
+<link rel="canonical" href="${fixtureOrigin}/" />`,
+            { headers: { "content-type": "text/html" } },
+          );
+        },
+      },
+    },
+    { waitUntil: () => undefined },
+  );
+
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(
+    html,
+    /property="og:image" content="https:\/\/releasebar\.lionroot\.ai\/og\/openclaw%2Freact\.dev\.png"/,
+  );
+  assert.doesNotMatch(
+    html,
+    /property="og:image" content="https:\/\/releasebar\.lionroot\.ai\/og\/ReleaseBar\.svg"/,
+  );
+});
+
+test("worker rewrites multiline canonical to the requested page", async () => {
+  const response = await worker.fetch(
+    fixtureRequest("/-/openclaw/react.dev"),
+    {
+      ASSETS: {
+        fetch: async (request: Request) => {
+          assert.equal(new URL(request.url).pathname, "/index.html");
+          return new Response(
+            `<title>ReleaseBar</title>
+<link
+      rel="canonical"
+      href="${fixtureOrigin}/"
+    />`,
+            { headers: { "content-type": "text/html" } },
+          );
+        },
+      },
+    },
+    { waitUntil: () => undefined },
+  );
+
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(
+    html,
+    /rel="canonical" href="https:\/\/releasebar\.lionroot\.ai\/-\/openclaw\/react\.dev"/,
+  );
+  assert.doesNotMatch(html, /rel="canonical" href="https:\/\/releasebar\.lionroot\.ai\/"/);
+});
+
+test("worker rewrites multiline twitter:image to the requested page", async () => {
+  const response = await worker.fetch(
+    fixtureRequest("/-/openclaw/react.dev"),
+    {
+      ASSETS: {
+        fetch: async (request: Request) => {
+          assert.equal(new URL(request.url).pathname, "/index.html");
+          return new Response(
+            `<title>ReleaseBar</title>
+<meta
+      name="twitter:image"
+      content="${fixtureOrigin}/og/ReleaseBar.svg"
+    />
+<link rel="canonical" href="${fixtureOrigin}/" />`,
+            { headers: { "content-type": "text/html" } },
+          );
+        },
+      },
+    },
+    { waitUntil: () => undefined },
+  );
+
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(
+    html,
+    /name="twitter:image" content="https:\/\/releasebar\.lionroot\.ai\/og\/openclaw%2Freact\.dev\.png"/,
+  );
+  assert.doesNotMatch(
+    html,
+    /name="twitter:image" content="https:\/\/releasebar\.lionroot\.ai\/og\/ReleaseBar\.svg"/,
+  );
+});
+
+test("worker reserves owner activity pages while escaped activity repositories remain available", async () => {
+  const response = await worker.fetch(
+    fixtureRequest("/acme/activity"),
+    {
+      ASSETS: {
+        fetch: async (request: Request) => {
+          assert.equal(new URL(request.url).pathname, "/index.html");
+          return new Response(
+            `<title>ReleaseBar</title><meta property="og:title" content="ReleaseBar" /><meta property="og:url" content="${fixtureOrigin}/" /><meta property="og:image" content="${fixtureOrigin}/og/ReleaseBar.svg" /><meta name="twitter:title" content="ReleaseBar" /><meta name="twitter:image" content="${fixtureOrigin}/og/ReleaseBar.svg" /><script type="module" src="/assets/index.js"></script>`,
             { headers: { "content-type": "text/html" } },
           );
         },
@@ -366,12 +706,12 @@ test("worker reserves owner activity pages while escaped activity repositories r
   assert.doesNotMatch(html, /id="releasebar-initial-data"/);
 
   const escaped = await worker.fetch(
-    new Request("https://release.bar/-/acme/activity"),
+    fixtureRequest("/-/acme/activity"),
     {
       ASSETS: {
         fetch: async () =>
           new Response(
-            '<title>ReleaseBar</title><meta property="og:title" content="ReleaseBar" /><meta property="og:url" content="https://release.bar/" /><meta property="og:image" content="https://release.bar/og/ReleaseBar.svg" /><meta name="twitter:title" content="ReleaseBar" /><meta name="twitter:image" content="https://release.bar/og/ReleaseBar.svg" />',
+            `<title>ReleaseBar</title><meta property="og:title" content="ReleaseBar" /><meta property="og:url" content="${fixtureOrigin}/" /><meta property="og:image" content="${fixtureOrigin}/og/ReleaseBar.svg" /><meta name="twitter:title" content="ReleaseBar" /><meta name="twitter:image" content="${fixtureOrigin}/og/ReleaseBar.svg" />`,
             { headers: { "content-type": "text/html" } },
           ),
       },
@@ -384,13 +724,13 @@ test("worker reserves owner activity pages while escaped activity repositories r
 
   for (const owner of ["api", "og"]) {
     const reserved = await worker.fetch(
-      new Request(`https://release.bar/-/owners/${owner}/activity`),
+      fixtureRequest(`/-/owners/${owner}/activity`),
       {
         ASSETS: {
           fetch: async (request: Request) => {
             assert.equal(new URL(request.url).pathname, "/index.html");
             return new Response(
-              '<title>ReleaseBar</title><meta property="og:title" content="ReleaseBar" /><meta property="og:url" content="https://release.bar/" /><meta property="og:image" content="https://release.bar/og/ReleaseBar.svg" /><meta name="twitter:title" content="ReleaseBar" /><meta name="twitter:image" content="https://release.bar/og/ReleaseBar.svg" />',
+              `<title>ReleaseBar</title><meta property="og:title" content="ReleaseBar" /><meta property="og:url" content="${fixtureOrigin}/" /><meta property="og:image" content="${fixtureOrigin}/og/ReleaseBar.svg" /><meta name="twitter:title" content="ReleaseBar" /><meta name="twitter:image" content="${fixtureOrigin}/og/ReleaseBar.svg" />`,
               { headers: { "content-type": "text/html" } },
             );
           },
@@ -419,7 +759,7 @@ test("worker preserves API and social namespaces beside escaped reserved-owner a
     schemaVersion: 6,
   });
   const apiResponse = await worker.fetch(
-    new Request("https://release.bar/api/activity"),
+    fixtureRequest("/api/activity"),
     {
       ASSETS: {
         fetch: async () => {
@@ -438,7 +778,7 @@ test("worker preserves API and social namespaces beside escaped reserved-owner a
   globalThis.fetch = async () => new Response(null, { status: 404 });
   try {
     const socialResponse = await worker.fetch(
-      new Request("https://release.bar/og/activity"),
+      fixtureRequest("/og/activity"),
       { DASHBOARD_CACHE: kvStore() },
       { waitUntil: () => undefined },
     );
@@ -453,13 +793,13 @@ test("worker preserves API and social namespaces beside escaped reserved-owner a
 test("worker embeds cached public dashboard data in the app shell", async () => {
   const payload = testDashboard("hot", [testProject({ owner: "acme", name: "releasebar" })]);
   const response = await worker.fetch(
-    new Request("https://release.bar/"),
+    fixtureRequest("/"),
     {
       ASSETS: {
         fetch: async (request: Request) => {
           assert.equal(new URL(request.url).pathname, "/index.html");
           return new Response(
-            '<title>ReleaseBar</title><meta property="og:title" content="ReleaseBar" /><meta property="og:url" content="https://release.bar/" /><meta property="og:image" content="https://release.bar/og/ReleaseBar.svg" /><meta name="twitter:title" content="ReleaseBar" /><meta name="twitter:image" content="https://release.bar/og/ReleaseBar.svg" /><script type="module" src="/assets/index.js"></script>',
+            `<title>ReleaseBar</title><meta property="og:title" content="ReleaseBar" /><meta property="og:url" content="${fixtureOrigin}/" /><meta property="og:image" content="${fixtureOrigin}/og/ReleaseBar.svg" /><meta name="twitter:title" content="ReleaseBar" /><meta name="twitter:image" content="${fixtureOrigin}/og/ReleaseBar.svg" /><script type="module" src="/assets/index.js"></script>`,
             { headers: { "content-type": "text/html" } },
           );
         },
@@ -482,7 +822,7 @@ test("worker embeds cached public dashboard data in the app shell", async () => 
   );
   assert.match(
     html,
-    /property="og:image" content="https:\/\/release\.bar\/og\/ReleaseBar%20Hot\.png"/,
+    /property="og:image" content="https:\/\/releasebar\.lionroot\.ai\/og\/ReleaseBar%20Hot\.png"/,
   );
   assert.ok(html.indexOf('id="releasebar-initial-data"') < html.indexOf('<script type="module"'));
 });
@@ -527,7 +867,7 @@ test("worker embeds cached metadata-only owner dashboard data in the app shell",
     ],
   } satisfies DashboardPayload;
   const response = await worker.fetch(
-    new Request("https://release.bar/owner", { headers: { cookie: "rd_session=bogus" } }),
+    fixtureRequest("/owner", { headers: { cookie: "rd_session=bogus" } }),
     {
       ASSETS: {
         fetch: async (request: Request) => {
@@ -574,7 +914,7 @@ test("worker does not embed a release-only cache for an unsynced owner dashboard
     }),
   ]);
   const response = await worker.fetch(
-    new Request("https://release.bar/owner", { headers: { cookie: "rd_session=bogus" } }),
+    fixtureRequest("/owner", { headers: { cookie: "rd_session=bogus" } }),
     {
       ASSETS: {
         fetch: async () =>
@@ -596,4 +936,39 @@ test("worker does not embed a release-only cache for an unsynced owner dashboard
   assert.equal(response.status, 200);
   assert.doesNotMatch(html, /hydrated release cache/);
   assert.doesNotMatch(html, /id="releasebar-initial-data"/);
+});
+
+test("app shell title suffix follows RELEASEDECK_CANONICAL_DOMAIN", async () => {
+  const shell = `<title>ReleaseBar</title><meta property="og:title" content="ReleaseBar" /><meta property="og:url" content="${fixtureOrigin}/" /><meta property="og:image" content="${fixtureOrigin}/og/ReleaseBar.svg" /><meta name="twitter:title" content="ReleaseBar" /><meta name="twitter:image" content="${fixtureOrigin}/og/ReleaseBar.svg" />`;
+
+  const overridden = await worker.fetch(
+    fixtureRequest("/owner"),
+    {
+      ASSETS: {
+        fetch: async () => new Response(shell, { headers: { "content-type": "text/html" } }),
+      },
+      RELEASEDECK_CANONICAL_DOMAIN: "example.test",
+    },
+    { waitUntil: () => undefined },
+  );
+  assert.equal(overridden.status, 200);
+  assert.match(
+    await overridden.text(),
+    /<title>ReleaseBar release freshness dashboard for @owner · example\.test<\/title>/,
+  );
+
+  const fallback = await worker.fetch(
+    fixtureRequest("/owner"),
+    {
+      ASSETS: {
+        fetch: async () => new Response(shell, { headers: { "content-type": "text/html" } }),
+      },
+    },
+    { waitUntil: () => undefined },
+  );
+  assert.equal(fallback.status, 200);
+  assert.match(
+    await fallback.text(),
+    /<title>ReleaseBar release freshness dashboard for @owner · releasebar\.lionroot\.ai<\/title>/,
+  );
 });

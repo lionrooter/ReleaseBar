@@ -15,3 +15,11 @@ Work style: terse.
 - Repo/product name: ReleaseBar. Config file: `releasebar.config.json` (keep Lionroot owners/domain).
 - Local real-data dev: `npm run dev:worker:real` uses Wrangler `--remote` on port 8787 with real secrets and preview KV.
 - Static CI/proof: `npm run check:static`.
+
+<!-- lionroot:unattended-workers:start -->
+## Execution scope
+
+Use task-relevant context and finish authorized work with proportionate verification. Resolve routine choices without another approval round; existing gates still apply.
+
+For unattended runs, read `~/.hermes/docs/unattended-workers.md` on the execution host. Preserve this project's authorization and workflow gates.
+<!-- lionroot:unattended-workers:end -->

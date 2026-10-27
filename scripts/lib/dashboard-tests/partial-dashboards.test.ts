@@ -4,7 +4,7 @@ import test from "node:test";
 import { dashboardCacheKey } from "../dashboard.js";
 import type { DashboardPayload, Project, RefreshJob } from "../../../src/types.js";
 import worker from "../../../worker/index.js";
-import { kvStore, testDashboard, testProject } from "../dashboard-test-harness.js";
+import { fixtureRequest, kvStore, testDashboard, testProject } from "../dashboard-test-harness.js";
 
 test("worker filters shared owner snapshots for cold combined dashboards", async () => {
   const originalFetch = globalThis.fetch;
@@ -48,7 +48,7 @@ test("worker filters shared owner snapshots for cold combined dashboards", async
     });
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/alpha?owners=beta,stale&unreleased=false"),
+      fixtureRequest("/api/alpha?owners=beta,stale&unreleased=false"),
       {
         DASHBOARD_CACHE: kvStore({
           "owner-metadata:v1:alpha": snapshot(
@@ -100,7 +100,7 @@ test("worker uses explicit repository owner snapshots for cold dashboards", asyn
   const now = new Date().toISOString();
   const project = testProject({ owner: "other", name: "repo" });
   const response = await worker.fetch(
-    new Request("https://release.bar/api/dashboard?repos=other/repo"),
+    fixtureRequest("/api/dashboard?repos=other/repo"),
     {
       DASHBOARD_CACHE: kvStore({
         "owner-metadata:v1:other": JSON.stringify({
@@ -150,7 +150,7 @@ test("cold partial dashboards honor durable privatization tombstones over stale 
     projects: [],
   };
   const response = await worker.fetch(
-    new Request("https://release.bar/api/dashboard?repos=owner/repo"),
+    fixtureRequest("/api/dashboard?repos=owner/repo"),
     {
       DASHBOARD_CACHE: kvStore({
         "owner-metadata:v1:owner": JSON.stringify({
@@ -210,7 +210,7 @@ test("metadata-only partial dashboards strip hydrated release and CI fields", as
     });
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/alpha?owners=beta"),
+      fixtureRequest("/api/alpha?owners=beta"),
       {
         DASHBOARD_CACHE: kvStore({
           "owner-metadata:v1:alpha": snapshot("alpha"),
@@ -311,7 +311,7 @@ test("worker progressively resumes large owner dashboard builds from partial cac
   };
 
   try {
-    const first = await worker.fetch(new Request("https://release.bar/api/big"), env, context);
+    const first = await worker.fetch(fixtureRequest("/api/big"), env, context);
     const firstBody = (await first.json()) as DashboardPayload;
     assert.equal(first.headers.get("cache-control"), "no-store");
     assert.equal(firstBody.cache?.state, "partial");
@@ -325,7 +325,7 @@ test("worker progressively resumes large owner dashboard builds from partial cac
 
     await Promise.all(waitUntil.splice(0));
 
-    const second = await worker.fetch(new Request("https://release.bar/api/big"), env, context);
+    const second = await worker.fetch(fixtureRequest("/api/big"), env, context);
     const secondBody = (await second.json()) as DashboardPayload;
     assert.equal(secondBody.cache?.state, "fresh");
     assert.equal(secondBody.cache?.progress?.done, true);
@@ -384,7 +384,7 @@ test("worker bounds cold owner resolution by the response deadline", async () =>
 
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/slowmeta"),
+      fixtureRequest("/api/slowmeta"),
       {
         DASHBOARD_CACHE: cache,
         REFRESH_QUEUE: {
@@ -455,7 +455,7 @@ test("worker bounds cold GitHub App token lookup by the response deadline", asyn
 
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/slowtoken"),
+      fixtureRequest("/api/slowtoken"),
       {
         DASHBOARD_CACHE: cache,
         GITHUB_APP_ID: "123",
@@ -542,7 +542,7 @@ test("worker resumes durable progress on cold metadata cache misses", async () =
 
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/checkpoint"),
+      fixtureRequest("/api/checkpoint"),
       {
         DASHBOARD_CACHE: cache,
         DASHBOARD_LOCKS: locks,
@@ -660,7 +660,7 @@ test("worker chains direct progressive continuation after a cold build timeout",
 
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/slow?unreleased=false"),
+      fixtureRequest("/api/slow?unreleased=false"),
       { DASHBOARD_CACHE: cache },
       { waitUntil: (promise) => waits.push(promise) },
     );
@@ -760,7 +760,7 @@ test("worker deduplicates queued refreshes for partial dashboards", async () => 
   await Promise.all(
     Array.from({ length: 2 }, async () => {
       const waits: Promise<unknown>[] = [];
-      const response = await worker.fetch(new Request("https://release.bar/api/owner"), env, {
+      const response = await worker.fetch(fixtureRequest("/api/owner"), env, {
         waitUntil: (promise) => waits.push(promise),
       });
       assert.equal(response.status, 200);

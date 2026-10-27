@@ -8,7 +8,7 @@ import type {
 } from "../src/types.js";
 import { mapConcurrent } from "./concurrency.js";
 import { randomNonce, sha256Base64Url } from "./crypto.js";
-import { jsonResponse } from "./http.js";
+import { jsonResponse, sameOriginWriteForbidden } from "./http.js";
 import type { Env, ExecutionContext, GitHubWebhookFanoutJob, GitHubWebhookJob } from "./runtime.js";
 import { tryJsonParse } from "./schemas.js";
 import {
@@ -814,10 +814,8 @@ export async function clientTimingResponse(
   env: Env,
   context: ExecutionContext,
 ): Promise<Response> {
-  const origin = request.headers.get("origin");
-  if (origin && origin !== new URL(request.url).origin) {
-    return jsonResponse({ error: "forbidden" }, 403, { "cache-control": "no-store" });
-  }
+  const forbidden = sameOriginWriteForbidden(request);
+  if (forbidden) return forbidden;
   if (await clientTimingRateLimited(request, env)) {
     return new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
   }

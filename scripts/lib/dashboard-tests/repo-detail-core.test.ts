@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { RepoDetailPayload } from "../../../src/types.js";
 import worker from "../../../worker/index.js";
-import { githubAccessRouteRecords, kvStore } from "../dashboard-test-harness.js";
+import { fixtureRequest, githubAccessRouteRecords, kvStore } from "../dashboard-test-harness.js";
 
 test("worker builds cached repository detail with releases and stats", async () => {
   const originalFetch = globalThis.fetch;
@@ -153,7 +153,7 @@ test("worker builds cached repository detail with releases and stats", async () 
   };
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/repos/acme/releasebar"),
+      fixtureRequest("/api/repos/acme/releasebar"),
       env,
       { waitUntil: () => undefined },
     );
@@ -205,7 +205,7 @@ test("worker builds cached repository detail with releases and stats", async () 
       }),
     );
     const cached = await worker.fetch(
-      new Request("https://release.bar/api/repos/acme/releasebar"),
+      fixtureRequest("/api/repos/acme/releasebar"),
       env,
       { waitUntil: () => undefined },
     );
@@ -283,7 +283,7 @@ test("worker revalidates stale repository metadata with ETags", async () => {
   };
   try {
     const response = await worker.fetch(
-      new Request(`https://release.bar/api/repos/${fullName}`),
+      fixtureRequest(`/api/repos/${fullName}`),
       env,
       { waitUntil: () => undefined },
     );
@@ -415,7 +415,7 @@ test("worker bundles App-backed repository core data through GraphQL", async () 
   };
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/repos/acme/graphql"),
+      fixtureRequest("/api/repos/acme/graphql"),
       env,
       { waitUntil: () => undefined },
     );
@@ -430,7 +430,7 @@ test("worker bundles App-backed repository core data through GraphQL", async () 
     assert.equal(body.cache.quota?.account, account);
 
     const pendingResponse = await worker.fetch(
-      new Request("https://release.bar/api/repos/acme/pending"),
+      fixtureRequest("/api/repos/acme/pending"),
       env,
       { waitUntil: () => undefined },
     );
@@ -492,7 +492,7 @@ test("worker does not cache private App-backed repository core data", async () =
   };
   try {
     const response = await worker.fetch(
-      new Request("https://release.bar/api/repos/acme/private"),
+      fixtureRequest("/api/repos/acme/private"),
       {
         DASHBOARD_CACHE: cache,
         GITHUB_APP_ID: "123",
@@ -571,7 +571,7 @@ test("worker coalesces concurrent cold repository detail builds", async () => {
   };
   try {
     const request = () =>
-      worker.fetch(new Request("https://release.bar/api/repos/acme/coalesced"), env, {
+      worker.fetch(fixtureRequest("/api/repos/acme/coalesced"), env, {
         waitUntil: () => undefined,
       });
     const first = request();

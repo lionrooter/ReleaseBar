@@ -20,6 +20,7 @@ import { authDependentAppShellHeaders } from "./auth-oauth.js";
 import { cachedHotInitialData } from "./build-progress.js";
 import {
   type AuthSession,
+  canonicalDomainFromEnv,
   installReturnCookie,
   oauthStateCookiePrefix,
   ownerCachePrefix,
@@ -31,7 +32,7 @@ import {
 } from "./config.js";
 import { cachedDashboardInitialData, cachedDiscoverInitialData } from "./discover.js";
 import { cachedRepoInitialData } from "./repo-detail-response.js";
-import { socialLabel, socialPreviewTitle } from "./social-card.js";
+import { socialLabel, socialPreviewDescription, socialPreviewTitle } from "./social-card.js";
 
 export type TokenSources = {
   owners: string[];
@@ -355,29 +356,49 @@ export async function assetResponse(request: Request, env: Env): Promise<Respons
     const originalUrl = new URL(request.url);
     const label = socialLabel(originalUrl);
     const title = socialPreviewTitle(label);
+    const description = socialPreviewDescription(label);
     const image = `${originalUrl.origin}/og/${encodeURIComponent(label)}.png`;
     const initialData = await initialPageData(request, originalUrl, env).catch(() => null);
     const html = injectInitialPageData(
       (await response.text())
-        .replace(/<title>.*?<\/title>/, `<title>${escapeHtml(title)} · release.bar</title>`)
         .replace(
-          /<meta property="og:title" content="[^"]*" \/>/,
+          /<title[\s\S]*?<\/title>/,
+          `<title>${escapeHtml(title)} · ${escapeHtml(canonicalDomainFromEnv(env))}</title>`,
+        )
+        .replace(
+          /<meta\s+(?:property="og:title"\s+content="[^"]*"|content="[^"]*"\s+property="og:title")[^>]*\/?>/,
           `<meta property="og:title" content="${escapeHtml(title)}" />`,
         )
         .replace(
-          /<meta property="og:url" content="[^"]*" \/>/,
+          /<meta\s+(?:property="og:description"\s+content="[^"]*"|content="[^"]*"\s+property="og:description")[^>]*\/?>/,
+          `<meta property="og:description" content="${escapeHtml(description)}" />`,
+        )
+        .replace(
+          /<meta\s+(?:name="twitter:description"\s+content="[^"]*"|content="[^"]*"\s+name="twitter:description")\s*\/?>/,
+          `<meta name="twitter:description" content="${escapeHtml(description)}" />`,
+        )
+        .replace(
+          /<meta\s+(?:name="description"\s+content="[^"]*"|content="[^"]*"\s+name="description")\s*\/?>/,
+          `<meta name="description" content="${escapeHtml(description)}" />`,
+        )
+        .replace(
+          /<meta\s+(?:property="og:url"\s+content="[^"]*"|content="[^"]*"\s+property="og:url")[^>]*\/?>/,
           `<meta property="og:url" content="${escapeHtml(originalUrl.href)}" />`,
         )
         .replace(
-          /<meta property="og:image" content="[^"]*" \/>/,
+          /<link\b[^>]*\brel=["']canonical["'][^>]*\/?>/,
+          `<link rel="canonical" href="${escapeHtml(originalUrl.href)}" />`,
+        )
+        .replace(
+          /<meta\s+(?:property="og:image"\s+content="[^"]*"|content="[^"]*"\s+property="og:image")[^>]*\/?>/,
           `<meta property="og:image" content="${escapeHtml(image)}" />`,
         )
         .replace(
-          /<meta name="twitter:title" content="[^"]*" \/>/,
+          /<meta\s+(?:name="twitter:title"\s+content="[^"]*"|content="[^"]*"\s+name="twitter:title")\s*\/?>/,
           `<meta name="twitter:title" content="${escapeHtml(title)}" />`,
         )
         .replace(
-          /<meta name="twitter:image" content="[^"]*" \/>/,
+          /<meta\s+(?:name="twitter:image"\s+content="[^"]*"|content="[^"]*"\s+name="twitter:image")[^>]*\/?>/,
           `<meta name="twitter:image" content="${escapeHtml(image)}" />`,
         ),
       initialData,
